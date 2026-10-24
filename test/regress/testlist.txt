@@ -1519,3 +1519,4 @@ ename19         fail,gold,2008
 string5         verilog
 predef6         normal,2008
 vhpi37          tcl
+vhpi22          tcl,gold,plugin=vhpi_test
