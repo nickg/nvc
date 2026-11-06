@@ -1521,3 +1521,5 @@ predef6         normal,2008
 vhpi37          tcl
 synopsys5       normal
 synopsys6       gold,fail
+synopsys7       normal
+synopsys8       gold,fail
