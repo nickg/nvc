@@ -986,6 +986,13 @@ bool isdigit_iso88591(unsigned char ch)
    return ch >= '0' && ch <= '9';
 }
 
+bool isxdigit_iso88591(unsigned char ch)
+{
+   return (ch >= '0' && ch <= '9')
+      || (ch >= 'a' && ch <= 'f')
+      || (ch >= 'A' && ch <= 'F');
+}
+
 bool isupper_iso88591(unsigned char ch)
 {
    return (ch >= 'A' && ch <= 'Z')
