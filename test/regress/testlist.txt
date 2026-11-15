@@ -1521,4 +1521,4 @@ predef6         normal,2008
 vhpi37          tcl
 issue1779       normal,2008
 cmdline24       shell
-specify6        shell
+specify6        verilog,normal,notimingchecks
