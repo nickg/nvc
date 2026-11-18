@@ -1513,3 +1513,4 @@ udp3            verilog
 issue1730       verilog
 issue1724       normal,2008
 issue1764       normal,2008
+driver24        normal
