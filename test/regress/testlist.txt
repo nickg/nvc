@@ -1517,3 +1517,4 @@ driver24        normal
 implicit12      normal,2008
 ename19         fail,gold,2008
 string5         verilog
+predef6         normal,2008
