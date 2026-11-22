@@ -179,7 +179,7 @@ static jit_value_t jit_value_from_exit(jit_exit_t exit)
 static jit_ir_t *irgen_append(jit_irgen_t *g)
 {
    if (g->func->nirs == g->bufsz) {
-      g->bufsz = MAX(g->bufsz * 2, 1024);
+      g->bufsz = MAX(g->bufsz * 2, 256);
       g->func->irbuf = xrealloc_array(g->func->irbuf, g->bufsz,
                                       sizeof(jit_ir_t));
    }
@@ -5824,6 +5824,9 @@ void jit_irgen(jit_func_t *f, mir_unit_t *mu)
       jit_do_dce(f);
       jit_delete_nops(f);
    }
+
+   if (f->nirs < g->bufsz / 2)
+      f->irbuf = xrealloc_array(f->irbuf, MAX(f->nirs, 1), sizeof(jit_ir_t));
 
    // Function can be executed immediately after this store
    store_release(&(f->state), JIT_FUNC_READY);
