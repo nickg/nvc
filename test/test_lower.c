@@ -534,63 +534,42 @@ START_TEST(test_assign2)
 
    run_elab();
 
-   vcode_unit_t v0 = find_unit("WORK.ASSIGN2.P1");
-   vcode_select_unit(v0);
+   mir_unit_t *mu = find_unit2("WORK.ASSIGN2.P1");
 
-   EXPECT_BB(0) = {
-      { VCODE_OP_CONST, .value = 8 },
-      { VCODE_OP_INDEX, .name = "X" },
-      { VCODE_OP_CONST, .value = 1 },
-      { VCODE_OP_CONST, .value = 0 },
-      { VCODE_OP_CONST_ARRAY, .length = 8 },
-      { VCODE_OP_ADDRESS_OF },
-      { VCODE_OP_COPY },
-      { VCODE_OP_CONST, .value = 3 },
-      { VCODE_OP_INDEX, .name = "Y" },
-      { VCODE_OP_CONST, .value = 1 },
-      { VCODE_OP_MEMSET },
-      { VCODE_OP_RETURN }
+   static const mir_match_t bb0[] = {
+      { MIR_OP_CONST_ARRAY, ARGS(8) },
+      { MIR_OP_ADDRESS_OF, NODE(_) },
+      { MIR_OP_COPY, VAR("X"), NODE(_), CONST(8) },
+      { MIR_OP_SET, VAR("Y"), CONST(1), CONST(3) },
+      { MIR_OP_RETURN },
    };
+   mir_match(mu, 0, bb0);
 
-   CHECK_BB(0);
-
-   fail_unless(vcode_get_op(4) == VCODE_OP_CONST_ARRAY);
-   for (int i = 0; i < 8; i++)
-      fail_unless(vcode_get_arg(4, i) == vcode_get_result((i == 6) ? 2 : 3));
-
-   EXPECT_BB(1) = {
-      { VCODE_OP_INDEX, .name = "X" },
-      { VCODE_OP_CONST, .value = 0 },
-      { VCODE_OP_CONST, .value = 7 },
-      { VCODE_OP_ARRAY_REF },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_CONST, .value = 0 },
-      { VCODE_OP_CMP },
-      { VCODE_OP_CONST, .value = 2 },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CONST, .value = 3 },
-      { VCODE_OP_ARRAY_REF },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_ARRAY_REF },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_CMP },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CONST, .value = 1 },
-      { VCODE_OP_CONST, .value = 5 },
-      { VCODE_OP_ARRAY_REF },
-      { VCODE_OP_STORE_INDIRECT },
-      { VCODE_OP_INDEX, .name = "Y" },
-      { VCODE_OP_CONST, .value = 2 },
-      { VCODE_OP_ARRAY_REF },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_ARRAY_REF },
-      { VCODE_OP_STORE_INDIRECT },
-      { VCODE_OP_WAIT, .target = 2 }
+   static const mir_match_t bb1[] = {
+      { MIR_OP_ARRAY_REF, VAR("X"), CONST(7) },
+      { MIR_OP_LOAD, NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(0) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_ARRAY_REF, VAR("X"), CONST(3) },
+      { MIR_OP_LOAD, NODE(_) },
+      { MIR_OP_LOAD, VAR("X") },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), NODE(_) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_ARRAY_REF, VAR("X"), CONST(5) },
+      { MIR_OP_STORE, NODE(_), CONST(1) },
+      { MIR_OP_ARRAY_REF, VAR("Y"), CONST(2) },
+      { MIR_OP_LOAD, NODE(_) },
+      { MIR_OP_STORE, VAR("Y"), NODE(_) },
+      { MIR_OP_WAIT, BLOCK(2) },
    };
+   mir_match(mu, 1, bb1);
 
-   CHECK_BB(1);
+   static const mir_match_t bb2[] = {
+      { MIR_OP_JUMP, BLOCK(1) },
+   };
+   mir_match(mu, 2, bb2);
 
    fail_if_errors();
 }
@@ -602,60 +581,58 @@ START_TEST(test_signal1)
 
    run_elab();
 
-   vcode_unit_t vc = find_unit("WORK.SIGNAL1");
-   vcode_select_unit(vc);
-
    {
-      EXPECT_BB(0) = {
-         { VCODE_OP_PACKAGE_INIT, .name = "STD.STANDARD" },
-         { VCODE_OP_CONST, .value = 5 },
-         { VCODE_OP_CONST, .value = 4 },
-         { VCODE_OP_CONST, .value = 1 },
-         { VCODE_OP_DEBUG_LOCUS },
-         { VCODE_OP_CONST, .value = 0 },
-         { VCODE_OP_INIT_SIGNAL },
-         { VCODE_OP_STORE, .name = "X" },
-         { VCODE_OP_RETURN }
-      };
+      mir_unit_t *mu = find_unit2("WORK.SIGNAL1");
 
-      CHECK_BB(0);
+      ck_assert_int_eq(mir_count_vars(mu), 1);
+
+      static const mir_match_t bb0[] = {
+         { MIR_OP_PACKAGE_INIT, LINK("STD.STANDARD") },
+         { MIR_OP_DEBUG_LOCUS },
+         { MIR_OP_INIT_SIGNAL, CONST(1), CONST(4), CONST(5) },
+         { MIR_OP_STORE, VAR("X"), NODE(_) },
+         { MIR_OP_RETURN },
+      };
+      mir_match(mu, 0, bb0);
+
+      mir_block_t b0 = mir_get_block(mu, 0);
+      mir_value_t init = mir_get_node(mu, b0, 2);
+      mir_assert_const_eq(mu, mir_get_arg(mu, init, 3), 0);
    }
 
-   fail_unless(vcode_count_vars() == 1);
-   fail_unless(icmp(vcode_var_name(0), "X"));
-
-   vcode_unit_t v0 = find_unit("WORK.SIGNAL1.P1");
-   vcode_select_unit(v0);
-
    {
-      EXPECT_BB(0) = {
-         { VCODE_OP_VAR_UPREF, .hops = 1, .name = "X" },
-         { VCODE_OP_LOAD_INDIRECT },
-         { VCODE_OP_CONST, .value = 1 },
-         { VCODE_OP_DRIVE_SIGNAL },
-         { VCODE_OP_RETURN }
+      mir_unit_t *mu = find_unit2("WORK.SIGNAL1.P1");
+
+      static const mir_match_t bb0[] = {
+         { MIR_OP_VAR_UPREF, ENUM(1), UPREF("X") },
+         { MIR_OP_LOAD, NODE(_) },
+         { MIR_OP_DRIVE_SIGNAL, NODE(_), CONST(1) },
+         { MIR_OP_RETURN },
       };
+      mir_match(mu, 0, bb0);
 
-      CHECK_BB(0);
-
-      EXPECT_BB(1) = {
-         { VCODE_OP_VAR_UPREF, .hops = 1, .name = "X" },
-         { VCODE_OP_LOAD_INDIRECT },
-         { VCODE_OP_RESOLVED },
-         { VCODE_OP_LOAD_INDIRECT },
-         { VCODE_OP_CONST, .value = 5 },
-         { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-         { VCODE_OP_CONST, .value = 2 },
-         { VCODE_OP_DEBUG_LOCUS },
-         { VCODE_OP_ASSERT },
-         { VCODE_OP_CONST, .value = 1 },
-         { VCODE_OP_CONST, .value = 0 },
-         { VCODE_OP_CONST, .value = 6 },
-         { VCODE_OP_SCHED_WAVEFORM },
-         { VCODE_OP_WAIT, .target = 2 }
+      static const mir_match_t bb1[] = {
+         { MIR_OP_VAR_UPREF, ENUM(1), UPREF("X") },
+         { MIR_OP_LOAD, NODE(_) },
+         { MIR_OP_RESOLVED, NODE(_) },
+         { MIR_OP_LOAD, NODE(_) },
+         { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(5) },
+         { MIR_OP_DEBUG_LOCUS },
+         { MIR_OP_ASSERT },
+         { MIR_OP_SCHED_WAVEFORM, NODE(_), CONST(1), CONST(6) },
+         { MIR_OP_WAIT, BLOCK(2) },
       };
+      mir_match(mu, 1, bb1);
 
-      CHECK_BB(1);
+      mir_block_t b1 = mir_get_block(mu, 1);
+      mir_value_t sched = mir_get_node(mu, b1, 7);
+      mir_assert_const_eq(mu, mir_get_arg(mu, sched, 3), 0);
+      mir_assert_const_eq(mu, mir_get_arg(mu, sched, 4), 0);
+
+      static const mir_match_t bb2[] = {
+         { MIR_OP_JUMP, BLOCK(1) },
+      };
+      mir_match(mu, 2, bb2);
    }
 
    fail_if_errors();
@@ -666,88 +643,74 @@ START_TEST(test_cond1)
 {
    input_from_file(TESTDIR "/lower/cond1.vhd");
 
-   const error_t expect[] = {
-      { -1, NULL }
-   };
-   expect_errors(expect);
-
    run_elab();
 
-   vcode_unit_t v0 = find_unit("WORK.COND1.P1");
-   vcode_select_unit(v0);
+   mir_unit_t *mu = find_unit2("WORK.COND1.P1");
 
-   EXPECT_BB(0) = {
-      { VCODE_OP_CONST, .value = -2147483648 },
-      { VCODE_OP_STORE, .name = "Y" },
-      { VCODE_OP_RETURN }
+   static const mir_match_t bb0[] = {
+      { MIR_OP_CONST, INT64(INT32_MIN) },
+      { MIR_OP_STORE, VAR("Y"), NODE(_) },
+      { MIR_OP_RETURN },
    };
+   mir_match(mu, 0, bb0);
 
-   CHECK_BB(0);
-
-   EXPECT_BB(1) = {
-      { VCODE_OP_VAR_UPREF, .hops = 1, .name = "X" },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_RESOLVED },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_LOAD, .name = "Y" },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_COND, .target = 2, .target_else = 3 }
+   static const mir_match_t bb1[] = {
+      { MIR_OP_VAR_UPREF, ENUM(1), UPREF("X") },
+      { MIR_OP_LOAD, NODE(_) },
+      { MIR_OP_RESOLVED, NODE(_) },
+      { MIR_OP_LOAD, NODE(_) },
+      { MIR_OP_LOAD, VAR("Y") },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), NODE(_) },
+      { MIR_OP_COND, NODE(_), BLOCK(2), BLOCK(3) },
    };
+   mir_match(mu, 1, bb1);
 
-   CHECK_BB(1);
-
-   EXPECT_BB(2) = {
-      { VCODE_OP_CONST, .value = 2 },
-      { VCODE_OP_STORE, .name = "Y" },
-      { VCODE_OP_JUMP, .target = 3 }
+   static const mir_match_t bb2[] = {
+      { MIR_OP_STORE, VAR("Y"), CONST(2) },
+      { MIR_OP_JUMP, BLOCK(3) },
    };
+   mir_match(mu, 2, bb2);
 
-   CHECK_BB(2);
-
-   EXPECT_BB(3) = {
-      { VCODE_OP_VAR_UPREF, .hops = 1, .name = "X" },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_RESOLVED },
-      { VCODE_OP_LOAD_INDIRECT },
-      { VCODE_OP_LOAD, .name = "Y" },
-      { VCODE_OP_CONST, .value = 1 },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_TRAP_ADD },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_COND, .target = 4, .target_else = 5 }
+   static const mir_match_t bb3[] = {
+      { MIR_OP_VAR_UPREF, ENUM(1), UPREF("X") },
+      { MIR_OP_LOAD, NODE(_) },
+      { MIR_OP_RESOLVED, NODE(_) },
+      { MIR_OP_LOAD, NODE(_) },
+      { MIR_OP_LOAD, VAR("Y") },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_TRAP_ADD, NODE(_), CONST(1), NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), NODE(_) },
+      { MIR_OP_COND, NODE(_), BLOCK(4), BLOCK(5) },
    };
+   mir_match(mu, 3, bb3);
 
-   CHECK_BB(3);
-
-   EXPECT_BB(4) = {
-      { VCODE_OP_CONST, .value = 1 },
-      { VCODE_OP_STORE, .name = "Y" },
-      { VCODE_OP_JUMP, .target = 6 }
+   static const mir_match_t bb4[] = {
+      { MIR_OP_STORE, VAR("Y"), CONST(1) },
+      { MIR_OP_JUMP, BLOCK(6) },
    };
+   mir_match(mu, 4, bb4);
 
-   CHECK_BB(4);
-
-   EXPECT_BB(5) = {
-      { VCODE_OP_CONST, .value = 3 },
-      { VCODE_OP_STORE, .name = "Y" },
-      { VCODE_OP_JUMP, .target = 6 }
+   static const mir_match_t bb5[] = {
+      { MIR_OP_STORE, VAR("Y"), CONST(3) },
+      { MIR_OP_JUMP, BLOCK(6) },
    };
+   mir_match(mu, 5, bb5);
 
-   CHECK_BB(5);
-
-   EXPECT_BB(6) = {
-      { VCODE_OP_CONST, .value = 0 },
-      { VCODE_OP_CONST, .value = 100 },
-      { VCODE_OP_CONST, .value = 111 },
-      { VCODE_OP_CONST_ARRAY, .length = 3 },
-      { VCODE_OP_ADDRESS_OF },
-      { VCODE_OP_CONST, .value = 3 },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_REPORT },
-      { VCODE_OP_WAIT, .target = 7 }
+   static const mir_match_t bb6[] = {
+      { MIR_OP_CONST_ARRAY, CONST('d'), CONST('o'), CONST('o') },
+      { MIR_OP_ADDRESS_OF, NODE(_) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_REPORT, CONST(0), NODE(_), CONST(3) },
+      { MIR_OP_WAIT, BLOCK(7) },
    };
+   mir_match(mu, 6, bb6);
 
-   CHECK_BB(6);
+   static const mir_match_t bb7[] = {
+      { MIR_OP_JUMP, BLOCK(1) },
+   };
+   mir_match(mu, 7, bb7);
+
+   fail_if_errors();
 }
 END_TEST
 
@@ -757,123 +720,107 @@ START_TEST(test_arith1)
 
    run_elab();
 
-   vcode_unit_t v0 = find_unit("WORK.ARITH1.P1");
-   vcode_select_unit(v0);
+   mir_unit_t *mu = find_unit2("WORK.ARITH1.P1");
 
-   EXPECT_BB(0) = {
-      { VCODE_OP_CONST, .value = -2147483648 },
-      { VCODE_OP_STORE, .name = "X" },
-      { VCODE_OP_STORE, .name = "Y" },
-      { VCODE_OP_RETURN }
+   static const mir_match_t bb0[] = {
+      { MIR_OP_CONST, INT64(INT32_MIN) },
+      { MIR_OP_STORE, VAR("X"), NODE(_) },
+      { MIR_OP_STORE, VAR("Y"), NODE(_) },
+      { MIR_OP_RETURN },
    };
+   mir_match(mu, 0, bb0);
 
-   CHECK_BB(0);
-
-   EXPECT_BB(1) = {
-      { VCODE_OP_CONST, .value = 3 },
-      { VCODE_OP_STORE, .name = "X" },
-      { VCODE_OP_CONST, .value = 12 },
-      { VCODE_OP_STORE, .name = "Y" },
-      { VCODE_OP_CONST, .value = 1000000 },
-      { VCODE_OP_SCHED_PROCESS },
-      { VCODE_OP_WAIT, .target = 2 }
+   static const mir_match_t bb1[] = {
+      { MIR_OP_STORE, VAR("X"), CONST(3) },
+      { MIR_OP_STORE, VAR("Y"), CONST(12) },
+      { MIR_OP_SCHED_PROCESS, CONST(1000000) },
+      { MIR_OP_WAIT, BLOCK(2) },
    };
+   mir_match(mu, 1, bb1);
 
-   CHECK_BB(1);
-
-   EXPECT_BB(2) = {
-      { VCODE_OP_LOAD, .name = "X" },
-      { VCODE_OP_LOAD, .name = "Y" },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_TRAP_ADD },
-      { VCODE_OP_CONST, .value = 15 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_CONST, .value = 2 },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_TRAP_SUB },
-      { VCODE_OP_CONST, .value = -9 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_TRAP_MUL },
-      { VCODE_OP_CONST, .value = 36 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CONST, .value = 12 },
-      { VCODE_OP_DIV },
-      { VCODE_OP_CONST, .value = 0 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CONST, .value = 3 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_NEQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_LT },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_GT },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_LEQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_GEQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_TRAP_NEG },
-      { VCODE_OP_CONST, .value = -3 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_EXPONENT_CHECK },
-      { VCODE_OP_TRAP_EXP },
-      { VCODE_OP_CONST, .value = 531441 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CONST, .value = -34 },
-      { VCODE_OP_STORE, .name = "X" },
-      { VCODE_OP_ABS },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CONST, .value = 5 },
-      { VCODE_OP_MOD },
-      { VCODE_OP_CONST, .value = 2 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_REM },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_CONST, .value = -5 },
-      { VCODE_OP_REM },
-      { VCODE_OP_CONST, .value = -2 },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_MOD },
-      { VCODE_OP_CMP, .cmp = VCODE_CMP_EQ },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_ASSERT },
-      { VCODE_OP_WAIT, .target = 3 }
+   static const mir_match_t bb2[] = {
+      { MIR_OP_LOAD, VAR("X") },
+      { MIR_OP_LOAD, VAR("Y") },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_TRAP_ADD, NODE(_), NODE(_), NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(15) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_TRAP_SUB, NODE(_), NODE(_), NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(-9) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_TRAP_MUL, NODE(_), NODE(_), NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(36) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_DIV, NODE(_), CONST(12) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(0) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(3) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(12) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_CMP, ENUM(MIR_CMP_NEQ), NODE(_), NODE(_) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_CMP, ENUM(MIR_CMP_LT), NODE(_), NODE(_) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_CMP, ENUM(MIR_CMP_GT), NODE(_), NODE(_) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_CMP, ENUM(MIR_CMP_LEQ), NODE(_), NODE(_) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_CMP, ENUM(MIR_CMP_GEQ), NODE(_), NODE(_) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_TRAP_NEG, NODE(_), NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(-3) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_EXPONENT_CHECK, NODE(_), NODE(_) },
+      { MIR_OP_TRAP_EXP, NODE(_), NODE(_), NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(531441) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_STORE, VAR("X"), CONST(-34) },
+      { MIR_OP_ABS, NODE(_) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(12) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_MOD, CONST(5), CONST(-34) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(2) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_REM, CONST(5), CONST(-34) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(2) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_REM, CONST(-5), CONST(-34) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(-2) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_MOD, CONST(-5), CONST(-34) },
+      { MIR_OP_CMP, ENUM(MIR_CMP_EQ), NODE(_), CONST(2) },
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_ASSERT },
+      { MIR_OP_WAIT, BLOCK(3) },
    };
+   mir_match(mu, 2, bb2);
 
-   CHECK_BB(2);
+   static const mir_match_t bb3[] = {
+      { MIR_OP_JUMP, BLOCK(1) },
+   };
+   mir_match(mu, 3, bb3);
 
    fail_if_errors();
 }
@@ -885,17 +832,14 @@ START_TEST(test_pack1)
 
    parse_check_and_simplify(T_PACKAGE, T_PACK_BODY);
 
-   vcode_unit_t v0 = find_unit("WORK.PACK1.ADD1(I)I");
-   vcode_select_unit(v0);
+   mir_unit_t *mu = find_unit2("WORK.PACK1.ADD1(I)I");
 
-   EXPECT_BB(0) = {
-      { VCODE_OP_CONST, .value = 1 },
-      { VCODE_OP_DEBUG_LOCUS },
-      { VCODE_OP_TRAP_ADD },
-      { VCODE_OP_RETURN }
+   static const mir_match_t bb0[] = {
+      { MIR_OP_DEBUG_LOCUS },
+      { MIR_OP_TRAP_ADD, PARAM("X"), CONST(1), NODE(_) },
+      { MIR_OP_RETURN, NODE(_) },
    };
-
-   CHECK_BB(0);
+   mir_match(mu, 0, bb0);
 
    fail_if_errors();
 }
