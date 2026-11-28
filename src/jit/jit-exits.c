@@ -1032,9 +1032,10 @@ void __nvc_do_exit(jit_exit_t which, jit_anchor_t *anchor, jit_scalar_t *args,
    case JIT_EXIT_INSTANCE_NAME:
       {
          const attr_kind_t kind = args[0].integer;
+         const unsigned hops = args[1].integer;
 
          LOCAL_TEXT_BUF tb = tb_new();
-         x_instance_name(kind, tb);
+         x_instance_name(kind, hops, tb);
          ffi_return_string(tb_get(tb), args, tlab);
       }
       break;

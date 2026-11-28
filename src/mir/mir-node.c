@@ -3396,14 +3396,17 @@ void mir_build_tcheck(mir_unit_t *mu, mir_value_t stamp,
               "locus argument to report must be a debug locus");
 }
 
-mir_value_t mir_build_instance_name(mir_unit_t *mu, mir_value_t kind)
+mir_value_t mir_build_instance_name(mir_unit_t *mu, mir_value_t kind,
+                                    mir_value_t hops)
 {
    mir_type_t type = mir_string_type(mu);
-   mir_value_t result = mir_build_1(mu, MIR_OP_INSTANCE_NAME, type,
-                                    MIR_NULL_STAMP, kind);
+   mir_value_t result = mir_build_2(mu, MIR_OP_INSTANCE_NAME, type,
+                                    MIR_NULL_STAMP, kind, hops);
 
    MIR_ASSERT(mir_is_offset(mu, kind),
               "kind argument to instance name must be offset");
+   MIR_ASSERT(mir_is_offset(mu, hops),
+              "hops argument to instance name must be offset");
 
    return result;
 }

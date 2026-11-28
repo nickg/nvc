@@ -6209,13 +6209,16 @@ void emit_bind_foreign(vcode_reg_t spec, vcode_reg_t length, vcode_reg_t locus,
                 "region only valid with locus");
 }
 
-vcode_reg_t emit_instance_name(vcode_reg_t kind)
+vcode_reg_t emit_instance_name(vcode_reg_t kind, vcode_reg_t hops)
 {
    op_t *op = vcode_add_op(VCODE_OP_INSTANCE_NAME);
    vcode_add_arg(op, kind);
+   vcode_add_arg(op, hops);
 
    VCODE_ASSERT(vcode_reg_kind(kind) == VCODE_TYPE_OFFSET,
                 "kind argument to instance name must be offset");
+   VCODE_ASSERT(vcode_reg_kind(hops) == VCODE_TYPE_OFFSET,
+                "hops argument to instance name must be offset");
 
    vcode_type_t type = vtype_uarray(1, vtype_char());
    return (op->result = vcode_add_reg(type, VCODE_INVALID_STAMP));

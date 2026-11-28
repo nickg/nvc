@@ -4971,10 +4971,15 @@ void x_add_trigger(void *ptr)
    obj->trigger = ptr;
 }
 
-void x_instance_name(attr_kind_t kind, text_buf_t *tb)
+void x_instance_name(attr_kind_t kind, unsigned hops, text_buf_t *tb)
 {
    rt_model_t *m = get_model();
    rt_scope_t *s = get_active_scope(m);
+
+   for (unsigned i = 0; i < hops; i++) {
+      assert(s->parent != NULL);
+      s = s->parent;
+   }
 
    switch (kind) {
    case ATTR_INSTANCE_NAME:
