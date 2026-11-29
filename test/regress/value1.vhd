@@ -24,6 +24,7 @@ begin
         assert boolean'value("true") = true;
         assert boolean'value("FALSE") = false;
         assert character'value("'x' ") = 'x';
+        assert character'value("' '") = ' ';
 
         assert integer'value(integer'image(integer'high)) = integer'high;
         assert integer'value(integer'image(integer'low)) = integer'low;
