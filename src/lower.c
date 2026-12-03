@@ -124,6 +124,9 @@ static vcode_reg_t lower_default_value(lower_unit_t *lu, type_t type,
                                        vcode_reg_t hint_reg);
 static vcode_reg_t lower_array_total_len(lower_unit_t *lu, type_t type,
                                          vcode_reg_t reg);
+static vcode_reg_t lower_var_constraints(lower_unit_t *lu, type_t var_type,
+                                         type_t init_type, vcode_reg_t init_reg,
+                                         vcode_reg_t mem_reg);
 static vcode_var_t lower_temp_var(lower_unit_t *lu, const char *prefix,
                                   vcode_type_t vtype);
 static void lower_release_temp(lower_unit_t *lu, vcode_var_t tmp);
@@ -3813,9 +3816,8 @@ static vcode_reg_t lower_record_aggregate(lower_unit_t *lu, tree_t expr,
          if (type_is_array(ftype)) {
             if (have_uarray_ptr(ptr_reg)) {
                type_t value_type = tree_type(map[i]);
-               vcode_reg_t wrap_reg =
-                  lower_wrap_with_new_bounds(lu, value_type, ftype,
-                                             vals[i], vals[i]);
+               vcode_reg_t data_reg = lower_array_data(vals[i]);
+               vcode_reg_t wrap_reg = VCODE_INVALID_REG;
 
                if ((cons = type_constraint_for_field(type, f))) {
                   // Element constraint may be OPEN for constants
@@ -3825,8 +3827,15 @@ static vcode_reg_t lower_record_aggregate(lower_unit_t *lu, tree_t expr,
                      lower_check_array_sizes(lu, ctype, value_type,
                                              VCODE_INVALID_REG,
                                              wrap_reg, locus);
+
+                     wrap_reg = lower_var_constraints(lu, ctype, value_type,
+                                                      wrap_reg, data_reg);
                   }
                }
+
+               if (wrap_reg == VCODE_INVALID_REG)
+                  wrap_reg = lower_wrap_with_new_bounds(lu, value_type, ftype,
+                                                        vals[i], data_reg);
 
                emit_store_indirect(wrap_reg, ptr_reg);
             }
