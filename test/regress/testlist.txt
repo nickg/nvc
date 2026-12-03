@@ -1520,3 +1520,4 @@ string5         verilog
 predef6         normal,2008
 vhpi37          tcl
 issue1779       normal,2008
+issue1781       normal
