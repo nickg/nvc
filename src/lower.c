@@ -5364,8 +5364,7 @@ static vcode_reg_t lower_attr_ref(lower_unit_t *lu, tree_t expr)
          vcode_reg_t arg_reg = lower_attr_param(lu, value, NULL, C_CONSTANT);
 
          type_t type = tree_type(expr);
-         const int dir =
-            (type_is_enum(type) || direction_of(type, 0) == RANGE_TO) ? -1 : 1;
+         const int dir = (direction_of(type, 0) == RANGE_TO) ? -1 : 1;
          return emit_add(arg_reg, emit_const(vcode_reg_type(arg_reg), dir));
       }
 
@@ -5375,8 +5374,7 @@ static vcode_reg_t lower_attr_ref(lower_unit_t *lu, tree_t expr)
          vcode_reg_t arg_reg = lower_attr_param(lu, value, NULL, C_CONSTANT);
 
          type_t type = tree_type(expr);
-         const int dir =
-            (type_is_enum(type) || direction_of(type, 0) == RANGE_TO) ? 1 : -1;
+         const int dir = (direction_of(type, 0) == RANGE_TO) ? 1 : -1;
          return emit_add(arg_reg, emit_const(vcode_reg_type(arg_reg), dir));
       }
 
