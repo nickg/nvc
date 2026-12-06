@@ -572,18 +572,19 @@ static int parse_optimise_level(const char *str)
 static int elaborate(int argc, char **argv, cmd_state_t *state)
 {
    static struct option long_options[] = {
-      { "dump-llvm",       no_argument,       0, 'd' },
-      { "dump-vcode",      optional_argument, 0, 'v' },
-      { "cover",           optional_argument, 0, 'c' },
-      { "cover-file",      required_argument, 0, 'F' },
-      { "cover-spec",      required_argument, 0, 's' },
-      { "sdf",             required_argument, 0, 'f' },
-      { "verbose",         no_argument,       0, 'V' },
-      { "no-save",         no_argument,       0, 'N' },
-      { "jit",             no_argument,       0, 'j' },
-      { "no-collapse",     no_argument,       0, 'C' },
-      { "stats",           no_argument,       0, 'S' },
-      { "trace",           no_argument,       0, 't' },
+      { "dump-llvm",        no_argument,       0, 'd' },
+      { "dump-vcode",       optional_argument, 0, 'v' },
+      { "cover",            optional_argument, 0, 'c' },
+      { "cover-file",       required_argument, 0, 'F' },
+      { "cover-spec",       required_argument, 0, 's' },
+      { "sdf",              required_argument, 0, 'f' },
+      { "verbose",          no_argument,       0, 'V' },
+      { "no-save",          no_argument,       0, 'N' },
+      { "jit",              no_argument,       0, 'j' },
+      { "no-collapse",      no_argument,       0, 'C' },
+      { "stats",            no_argument,       0, 'S' },
+      { "trace",            no_argument,       0, 't' },
+      { "no-timing-checks", no_argument,       0, 'n' },
       { 0, 0, 0, 0 }
    };
 
@@ -645,6 +646,10 @@ static int elaborate(int argc, char **argv, cmd_state_t *state)
          break;
       case 'S':
          opt_set_int(OPT_ELAB_STATS, 1);
+         break;
+      case 'n':
+         opt_set_int(OPT_NO_TCHECKS, 1);
+         meta.no_tchecks = true;
          break;
       case 0:
          // Set a flag
@@ -1099,6 +1104,7 @@ static int run_cmd(int argc, char **argv, cmd_state_t *state)
    assert(top != NULL);
 
    opt_set_int(OPT_NO_COLLAPSE, meta->no_collapse);
+   opt_set_int(OPT_NO_TCHECKS, meta->no_tchecks);
 
    wave_dumper_t *dumper = NULL;
    if (wave_fname != NULL) {
