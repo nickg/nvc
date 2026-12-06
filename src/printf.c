@@ -171,7 +171,7 @@ static int format_one_type(ostream_t *os, type_t type, const type_t *others,
    const char *tail1 = dot1 ? dot1 + 1 : full1;
 
    for (int i = 0; i < nothers; i++) {
-      if (type_has_ident(others[i])) {
+      if (type_has_ident(others[i]) && others[i] != type) {
          const char *full2 = istr(type_ident(others[i]));
          const char *dot2  = strrchr(full2, '.');
          const char *tail2 = dot2 ? dot2 + 1 : full2;

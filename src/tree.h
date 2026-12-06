@@ -435,6 +435,7 @@ typedef enum {
    TREE_F_IMPURE_FILE     = (1 << 22),
    TREE_F_IMPURE_SHARED   = (1 << 23),
    TREE_F_CALL_NO_ARGS    = (1 << 24),
+   TREE_F_VITAL           = (1 << 25),
 } tree_flags_t;
 
 typedef enum {
@@ -442,6 +443,7 @@ typedef enum {
    TREE_GF_PATH_NAME     = (1 << 1),
    TREE_GF_DEFERRED_INST = (1 << 2),
    TREE_GF_EXTERNAL_NAME = (1 << 3),
+   TREE_GF_VITAL         = (1 << 4),
 } tree_global_flags_t;
 
 tree_t tree_new(tree_kind_t kind);

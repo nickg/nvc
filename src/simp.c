@@ -1644,8 +1644,6 @@ static void simp_generic_map(tree_t t, tree_t unit)
    if (last_pos == ngenmaps && ngenmaps == ngenerics)
       return;
 
-   const tree_kind_t kind = tree_kind(t);
-
    SCOPED_A(tree_t) values = AINIT;
 
    for (int i = last_pos; i < ngenerics; i++) {
@@ -1702,14 +1700,6 @@ static void simp_generic_map(tree_t t, tree_t unit)
                      "yet supported");
             break;
          }
-      }
-
-      if (value == NULL && kind != T_BINDING && tree_has_value(g)) {
-         // If the default value is a non-literal expression we may get
-         // the wrong result during elaboration of a recursive instantiation
-         tree_t def = tree_value(g);
-         if (is_literal(def))
-            value = def;
       }
 
       if (value == NULL) {
