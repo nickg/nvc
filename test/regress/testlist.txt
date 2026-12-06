@@ -1520,4 +1520,5 @@ string5         verilog
 predef6         normal,2008
 vhpi37          tcl
 issue1779       normal,2008
+attr22          normal
 specify6        verilog,normal,no-timing-checks
