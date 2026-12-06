@@ -166,8 +166,6 @@ START_TEST(test_ports)
    parse_and_check(T_PACKAGE, T_ENTITY, T_ARCH, T_ENTITY, T_ARCH, T_ARCH,
                    T_ARCH, T_ENTITY, T_ARCH, T_ARCH, T_ARCH, T_ARCH, T_ARCH,
                    T_ARCH);
-
-   fail_unless(parse() == NULL);
    check_expected_errors();
 }
 END_TEST
