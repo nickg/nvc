@@ -410,8 +410,8 @@ option.  For example:
 .Bd -literal -offset indent
 $ nvc -e --no-save tb -r
 .Ed
-.\" --notimingchecks
-.It Fl \-notimingchecks
+.\" --no-timing-checks
+.It Fl \-no\-timing\-checks
 Disable Verilog
 .Ql specify
 block timing checks and set VHDL VITAL
@@ -1284,7 +1284,7 @@ a "Get Exclude Command" button.
 .Sh TIMING CHECKS
 NVC partially supports Verilog timing checks and VHDL timing
 checks via built-in VITAL libraries.  The
-.Fl \-notimingchecks
+.Fl \-no\-timing\-checks
 elaboration option disables all Verilog timing checks and sets VHDL
 .Ql TimingChecksOn
 generics to false.  Violations of disabled timing checks are not

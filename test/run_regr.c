@@ -459,7 +459,7 @@ static bool parse_test_list(void)
             test->flags |= F_PERFILE;
          else if (strcmp(opt, "no-collapse") == 0)
             test->flags |= F_NOCOLL;
-         else if (strcmp(opt, "notimingchecks") == 0)
+         else if (strcmp(opt, "no-timing-checks") == 0)
             test->flags |= F_NOTCHK;
          else if (strcmp(opt, "dump-arrays") == 0)
             test->flags |= F_ARRAYS;
@@ -1020,7 +1020,7 @@ static bool run_test(test_t *test)
          push_arg(&args, "--no-collapse");
 
       if (test->flags & F_NOTCHK)
-         push_arg(&args, "--notimingchecks");
+         push_arg(&args, "--no-timing-checks");
 
       if (test->flags & F_COVER) {
          if (test->cover)

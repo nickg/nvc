@@ -572,19 +572,19 @@ static int parse_optimise_level(const char *str)
 static int elaborate(int argc, char **argv, cmd_state_t *state)
 {
    static struct option long_options[] = {
-      { "dump-llvm",       no_argument,       0, 'd' },
-      { "dump-vcode",      optional_argument, 0, 'v' },
-      { "cover",           optional_argument, 0, 'c' },
-      { "cover-file",      required_argument, 0, 'F' },
-      { "cover-spec",      required_argument, 0, 's' },
-      { "sdf",             required_argument, 0, 'f' },
-      { "verbose",         no_argument,       0, 'V' },
-      { "no-save",         no_argument,       0, 'N' },
-      { "jit",             no_argument,       0, 'j' },
-      { "no-collapse",     no_argument,       0, 'C' },
-      { "stats",           no_argument,       0, 'S' },
-      { "trace",           no_argument,       0, 't' },
-      { "notimingchecks",  no_argument,       0, 'n' },
+      { "dump-llvm",        no_argument,       0, 'd' },
+      { "dump-vcode",       optional_argument, 0, 'v' },
+      { "cover",            optional_argument, 0, 'c' },
+      { "cover-file",       required_argument, 0, 'F' },
+      { "cover-spec",       required_argument, 0, 's' },
+      { "sdf",              required_argument, 0, 'f' },
+      { "verbose",          no_argument,       0, 'V' },
+      { "no-save",          no_argument,       0, 'N' },
+      { "jit",              no_argument,       0, 'j' },
+      { "no-collapse",      no_argument,       0, 'C' },
+      { "stats",            no_argument,       0, 'S' },
+      { "trace",            no_argument,       0, 't' },
+      { "no-timing-checks", no_argument,       0, 'n' },
       { 0, 0, 0, 0 }
    };
 
@@ -2635,20 +2635,20 @@ int main(int argc, char **argv)
    atexit(fbuf_cleanup);
 
    static struct option long_options[] = {
-      { "help",            no_argument,       0, 'h' },
-      { "version",         no_argument,       0, 'v' },
-      { "work",            required_argument, 0, 'w' },
-      { "std",             required_argument, 0, 's' },
-      { "messages",        required_argument, 0, 'I' },
-      { "map",             required_argument, 0, 'p' },
-      { "ieee-warnings",   required_argument, 0, 'W' },
-      { "ignore-time",     no_argument,       0, 'i' },
-      { "force-init",      no_argument,       0, 'f' }, // DEPRECATED 1.7
-      { "stderr",          required_argument, 0, 'E' },
-      { "load",            required_argument, 0, 'l' },
-      { "vhpi-debug",      no_argument,       0, 'D' },
-      { "vhpi-trace",      no_argument,       0, 'T' },
-      { "seed",            required_argument, 0, 'S' },
+      { "help",          no_argument,       0, 'h' },
+      { "version",       no_argument,       0, 'v' },
+      { "work",          required_argument, 0, 'w' },
+      { "std",           required_argument, 0, 's' },
+      { "messages",      required_argument, 0, 'I' },
+      { "map",           required_argument, 0, 'p' },
+      { "ieee-warnings", required_argument, 0, 'W' },
+      { "ignore-time",   no_argument,       0, 'i' },
+      { "force-init",    no_argument,       0, 'f' }, // DEPRECATED 1.7
+      { "stderr",        required_argument, 0, 'E' },
+      { "load",          required_argument, 0, 'l' },
+      { "vhpi-debug",    no_argument,       0, 'D' },
+      { "vhpi-trace",    no_argument,       0, 'T' },
+      { "seed",          required_argument, 0, 'S' },
       { 0, 0, 0, 0 }
    };
 

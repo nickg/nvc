@@ -20,7 +20,6 @@
 #include "ident.h"
 #include "lib.h"
 #include "object.h"
-#include "option.h"
 #include "parse.h"
 #include "scan.h"
 #include "vlog/vlog-node.h"
@@ -6720,12 +6719,9 @@ static void p_specify_item(vlog_node_t parent)
    case tDLRPERIOD:
       {
          vlog_node_t tcheck = p_system_timing_check();
-
          // TODO: Remove once all timing checks are supported.
-         if (tcheck == NULL)
-            return;
-
-         vlog_add_stmt(parent, tcheck);
+         if (tcheck != NULL)
+            vlog_add_stmt(parent, tcheck);
       }
       break;
    default:
