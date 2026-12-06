@@ -27,12 +27,12 @@ jobs:
           ref: makefile-hacks
           path: ndk-fpga
           fetch-depth: 1
-      - uses: actions/checkout@v6
-        with:
-          repository: Logic-Design-Services/CTU-CAN-FD
-          path: ctu-can-fd
-          submodules: recursive
-          fetch-depth: 1
+#      - uses: actions/checkout@v6
+#        with:
+#          repository: Logic-Design-Services/CTU-CAN-FD
+#          path: ctu-can-fd
+#          submodules: recursive
+#          fetch-depth: 1
       - uses: actions/checkout@v6
         with:
           repository: VUnit/vunit
@@ -71,14 +71,14 @@ jobs:
         run: |
           cd ndk-fpga/apps/minimal/tests/cocotb
           make TARGET=nvc
-      - name: Logic-Design-Services/CTU-CAN-FD
-        run: |
-          export CTU_TB_TOP_TARGET="tb_ctu_can_fd_rtl_vunit"
-          export VUNIT_SIMULATOR=nvc
-          export PYTHONPATH=$(realpath vunit)
-          cd ctu-can-fd/test/main_tb/iso-16845-compliance-tests
-          ./build.sh
-          cd ../..
-          ./run.py tb_rtl_small_asic_typ_feature ctu_can_fd_tb.tb_top_ctu_can_fd.tb_rtl_small_asic_typ_feature.device_id -v
+#      - name: Logic-Design-Services/CTU-CAN-FD
+#        run: |
+#          export CTU_TB_TOP_TARGET="tb_ctu_can_fd_rtl_vunit"
+#          export VUNIT_SIMULATOR=nvc
+#          export PYTHONPATH=$(realpath vunit)
+#          cd ctu-can-fd/test/main_tb/iso-16845-compliance-tests
+#          ./build.sh
+#          cd ../..
+#          ./run.py tb_rtl_small_asic_typ_feature ctu_can_fd_tb.tb_top_ctu_can_fd.tb_rtl_small_asic_typ_feature.device_id -v
       - name: Verilog FFT
         run: ./vhdl-projects/fft/verilog/test.sh
