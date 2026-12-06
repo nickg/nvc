@@ -6190,10 +6190,11 @@ static void p_attribute_specification(tree_t parent)
    BEGIN("attribute specification");
 
    consume(tATTRIBUTE);
+
    ident_t head = p_identifier();
 
    type_t type;
-   tree_t attr_decl = resolve_name(nametab, CURRENT_LOC, head);
+   tree_t attr_decl = resolve_name(nametab, &state.last_loc, head);
    if (attr_decl == NULL)
       type = type_new(T_NONE);
    else if (tree_kind(attr_decl) != T_ATTR_DECL) {

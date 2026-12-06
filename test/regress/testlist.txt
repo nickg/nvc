@@ -1522,4 +1522,5 @@ vhpi37          tcl
 issue1779       normal,2008
 issue1781       normal
 attr22          normal
-specify6        verilog,normal,no-timing-checks
+specify6        verilog,no-timing-checks
+vital2          normal,2008,no-timing-checks

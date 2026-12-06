@@ -20,8 +20,9 @@
 - Fixed a crash when a Verilog user function call or cast is used as a
   system task argument.
 - New `--no-timing-checks` elaboration option disables VHDL VITAL and
-  Verilog timing checks.
+  Verilog timing checks (from @Blebowski, #804).
 - Various fixes and improvements to Cobertura coverage export (#1684).
+- Added some basic checks for VITAL compliant models.
 - Several other minor bugs were resolved (#1678, #1718, #1685, #1726,
   #1730, #1722, #1724, #1764, #1770, #1779, #1780).
 

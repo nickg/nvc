@@ -1,5 +1,5 @@
 //
-//  Copyright (C) 2011-2025  Nick Gasson
+//  Copyright (C) 2011-2026  Nick Gasson
 //
 //  This program is free software: you can redistribute it and/or modify
 //  it under the terms of the GNU General Public License as published by
@@ -4102,6 +4102,38 @@ START_TEST(test_issue1686)
 }
 END_TEST
 
+START_TEST(test_vital2)
+{
+   input_from_file(TESTDIR "/sem/vital2.vhd");
+
+   const error_t expect[] = {
+      { 15, "VITAL_LEVEL0 attribute specfication must refer to the "
+         "enclosing entity" },
+      { 25, "VITAL_LEVEL0 attribute value is not a BOOLEAN literal" },
+      { 34, "only the VITAL_LEVEL0 attribute specification is allowed in "
+         "the entity declarative part of a VITAL level 0 model" },
+      { 46, "type of TimingChecksOn control generic must be BOOLEAN" },
+      { 49, "the identifier of a VITAL compliant entity port declaration "
+         "may not contain underscore characters" },
+      { 50, "scalar port declaration in a VITAL compliant entity must have "
+         "type STD_ULOGIC or a subtype of STD_ULOGIC" },
+      { 52, "array port declaration in a VITAL compliant entity must have "
+         "type STD_LOGIC_VECTOR" },
+      { 53, "port declaration in a VITAL compliant entity must denote a type "
+         "or subtype declared in IEEE.STD_LOGIC_1164" },
+      { 74, "the entity associated with a VITAL level 0 architecture must "
+         "be a VITAL level 0 entity" },
+      { -1, NULL }
+   };
+   expect_errors(expect);
+
+   parse_and_check(T_ENTITY, T_ENTITY, T_ENTITY, T_ENTITY, T_ENTITY, T_ARCH,
+                   T_ENTITY, T_ARCH);
+
+   check_expected_errors();
+}
+END_TEST
+
 Suite *get_sem_tests(void)
 {
    Suite *s = suite_create("sem");
@@ -4295,6 +4327,7 @@ Suite *get_sem_tests(void)
    tcase_add_test(tc_core, test_issue1594);
    tcase_add_test(tc_core, test_issue1683);
    tcase_add_test(tc_core, test_issue1686);
+   tcase_add_test(tc_core, test_vital2);
    suite_add_tcase(s, tc_core);
 
    return s;
