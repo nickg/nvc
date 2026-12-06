@@ -1657,6 +1657,7 @@ static void make_universal_type(tree_t container, type_kind_t kind,
    tree_set_loc(decl, CURRENT_LOC);
    tree_set_ident(decl, name_i);
    tree_set_type(decl, type);
+   tree_set_flag(decl, TREE_F_HIDDEN);
 
    tree_add_decl(container, decl);
 

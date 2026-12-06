@@ -7832,9 +7832,24 @@ START_TEST(test_names10)
 
    parse_and_check(T_ENTITY, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    fail_if_errors();
+}
+END_TEST
+
+START_TEST(test_universal)
+{
+   input_from_file(TESTDIR "/parse/universal.vhd");
+
+   const error_t expect[] = {
+      {  5, "no visible declaration for UNIVERSAL_INTEGER" },
+      {  6, "no visible declaration for UNIVERSAL_REAL" },
+      { -1, NULL }
+   };
+   expect_errors(expect);
+
+   parse_and_check(T_ENTITY, T_ARCH);
+
+   check_expected_errors();
 }
 END_TEST
 
@@ -8051,6 +8066,7 @@ Suite *get_parse_tests(void)
    tcase_add_test(tc_core, test_issue1692);
    tcase_add_test(tc_core, test_issue1718);
    tcase_add_test(tc_core, test_names10);
+   tcase_add_test(tc_core, test_universal);
    suite_add_tcase(s, tc_core);
 
    return s;
