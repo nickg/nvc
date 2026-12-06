@@ -2587,7 +2587,7 @@ static void sched_driver(rt_model_t *m, rt_nexus_t *n, uint64_t after,
       assert(n->n_sources == 1);
 
       waveform_t *w = &d->u.driver.waveforms;
-      const bool same_time = (w->when == m->now);
+      d->was_active = (w->when == m->now) && (n->active_delta == m->iteration);
       w->when = m->now;
       assert(w->next == NULL);
 
@@ -2602,7 +2602,6 @@ static void sched_driver(rt_model_t *m, rt_nexus_t *n, uint64_t after,
       }
       else if (!will_observe_active(n, value, w)) {
          m->next_is_delta = true;
-         d->was_active = same_time && (n->active_delta == m->iteration);
          n->active_delta = m->iteration + 1;
          return;
       }
