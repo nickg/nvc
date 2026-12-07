@@ -24,7 +24,7 @@
 - Various fixes and improvements to Cobertura coverage export (#1684).
 - Added some basic checks for VITAL compliant models.
 - Several other minor bugs were resolved (#1678, #1718, #1685, #1726,
-  #1730, #1722, #1724, #1764, #1770, #1779, #1780).
+  #1730, #1722, #1724, #1764, #1770, #1779, #1780, #1783).
 
 ## Version 1.23.1 - 2026-10-28
 - Fixed a crash after a severity `failure` assertion failure during
