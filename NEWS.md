@@ -1,8 +1,7 @@
 ## Unreleased changes
 - Logical operators on arrays and IEEE vectors now emit a warning if
   their operands differ in length (from @NikLeberg) (#1667).
-- Added basic support for Verilog `$setup`, `$hold`, `$recovery`, and
-  `$removal` timing checks (from @Blebowski).
+- Added basic support for Verilog `$setup`, `$hold`, `$recovery`, `$removal`, `$period` and `$width` timing checks (from @Blebowski).
 - Added a `pkg-config` configuration file to aid locating the VHPI
   headers (from @gsmecher).
 - Environment variables with braces like `{ENV}` are now supported in
