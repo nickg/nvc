@@ -1525,3 +1525,5 @@ attr22          normal
 specify6        verilog,no-timing-checks
 vital2          normal,2008,no-timing-checks
 issue1783       normal
+specify7        verilog,fail,gold
+specify8        verilog,fail,gold
