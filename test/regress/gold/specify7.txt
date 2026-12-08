@@ -1,0 +1,5 @@
+** Error: 15fs+0: timing check violation: $period(5fs, 15fs, 11fs)
+** Error: 20fs+0: timing check violation: $period(10fs, 20fs, 15fs)
+** Error: 25fs+0: timing check violation: $period(15fs, 25fs, 11fs)
+** Error: 25fs+0: timing check violation: $period(15fs, 25fs, 11fs)
+** Note: 29fs+0: $finish called

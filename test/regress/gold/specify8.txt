@@ -1,0 +1,3 @@
+** Error: 4fs+0: timing check violation: $width(1fs, 4fs, 4fs)
+** Error: 13fs+0: timing check violation: $width(11fs, 13fs, 3fs)
+** Note: 20fs+0: $finish called
