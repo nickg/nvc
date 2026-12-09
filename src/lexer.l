@@ -133,7 +133,7 @@ VLOG_DIGITS     [0-9a-fA-FzZxX?][0-9a-fA-FzZxX?_]*
 BASED_HASH      {INTEGER}[#]{HEX}(\.{HEX})?[#]{EXPONENT}?
 BASED_COLON     {INTEGER}[:]{HEX}(\.{HEX})?[:]{EXPONENT}?
 BASED           {BASED_HASH}|{BASED_COLON}
-SPACE           [ \t\r]
+SPACE           [ \t\r\v\f]
 PRAGMA          --[ \t]*
 SYNTH_OFF       {PRAGMA}(?i:synthesis)[ \t]+(?i:translate_off).*
 SYNTH_ON        {PRAGMA}(?i:synthesis)[ \t]+(?i:translate_on).*
@@ -1039,7 +1039,6 @@ PROTECT           ?i:protect
 <INITIAL,PSL>{VHDL_ID}   { return parse_id(yytext); }
 {EXID}                   { return parse_ex_id(yytext); }
 <INITIAL,PSL>{BAD_ID}    { return report_bad_identifier(yytext); }
-<INITIAL>[\v\f]          { }
 <*>{SPACE}               { }
 <*>"\n"                  { /* Must match a single character */ }
 <*><<EOF>>               { return 0; }
