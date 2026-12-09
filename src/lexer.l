@@ -133,7 +133,7 @@ VLOG_DIGITS     [0-9a-fA-FzZxX?][0-9a-fA-FzZxX?_]*
 BASED_HASH      {INTEGER}[#]{HEX}(\.{HEX})?[#]{EXPONENT}?
 BASED_COLON     {INTEGER}[:]{HEX}(\.{HEX})?[:]{EXPONENT}?
 BASED           {BASED_HASH}|{BASED_COLON}
-SPACE           [ \t\r]
+SPACE           [ \t\r\v\f]
 PRAGMA          --[ \t]*
 SYNTH_OFF       {PRAGMA}(?i:synthesis)[ \t]+(?i:translate_off).*
 SYNTH_ON        {PRAGMA}(?i:synthesis)[ \t]+(?i:translate_on).*
