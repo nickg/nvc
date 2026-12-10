@@ -1,7 +1,7 @@
-entity siginit4 is
+entity record40 is
 end entity;
 
-architecture test of siginit4 is
+architecture test of record40 is
 
     type int_array is array (integer range <>) of integer;
 
