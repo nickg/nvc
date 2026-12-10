@@ -3825,8 +3825,8 @@ static vcode_reg_t lower_record_aggregate(lower_unit_t *lu, tree_t expr,
                   if (!type_is_unconstrained(ctype)) {
                      vcode_reg_t locus = lower_debug_locus(map[i]);
                      lower_check_array_sizes(lu, ctype, value_type,
-                                             VCODE_INVALID_REG,
-                                             wrap_reg, locus);
+                                             VCODE_INVALID_REG, vals[i],
+                                             locus);
 
                      wrap_reg = lower_var_constraints(lu, ctype, value_type,
                                                       wrap_reg, data_reg);
