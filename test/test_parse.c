@@ -7500,6 +7500,18 @@ START_TEST(test_names5)
 }
 END_TEST
 
+START_TEST(test_format_effectors)
+{
+   set_standard(STD_08);
+
+   const char source[] = "entity\vexample\fis\nend entity;";
+   input_from_buffer(source, sizeof(source) - 1, FILE_INVALID, SOURCE_VHDL);
+
+   parse_and_check(T_ENTITY);
+   fail_if_errors();
+}
+END_TEST
+
 START_TEST(test_issue1446)
 {
    static const int bufsz = 20000;
@@ -7998,6 +8010,7 @@ Suite *get_parse_tests(void)
    tcase_add_test(tc_core, test_names4);
    tcase_add_test(tc_core, test_osvvm8);
    tcase_add_test(tc_core, test_names5);
+   tcase_add_test(tc_core, test_format_effectors);
    tcase_add_test(tc_core, test_issue1446);
    tcase_add_test(tc_core, test_names6);
    tcase_add_test(tc_core, test_alias6);
