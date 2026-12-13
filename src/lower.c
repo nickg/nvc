@@ -11058,7 +11058,16 @@ static void lower_put_signal_field_cb(lower_unit_t *lu, tree_t field,
    if (type_is_homogeneous(type)) {
       vcode_reg_t nets_reg = emit_load_indirect(ptr);
       vcode_reg_t count_reg = lower_type_width(lu, type, nets_reg);
-      (*fn)(lower_array_data(nets_reg), count_reg, value);
+
+      vcode_reg_t data_reg;
+      if (type_is_array(type)) {
+         nets_reg = lower_array_data(nets_reg);
+         data_reg = lower_array_data(value);
+      }
+      else
+         data_reg = emit_load_indirect(value);
+
+      (*fn)(nets_reg, count_reg, data_reg);
    }
    else
       lower_for_each_field_2(lu, type, type, ptr, value, locus,
