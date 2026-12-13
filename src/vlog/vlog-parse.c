@@ -6276,24 +6276,27 @@ static vlog_node_t p_path_declaration(void)
    return NULL;
 }
 
-static vlog_node_t p_timing_check_event_control(void)
+static void p_timing_check_event_control(vlog_node_t v)
 {
    // posedge | negedge | edge | edge_control_specifier
 
    BEGIN("timing check event control");
 
-   vlog_node_t v = vlog_new(V_EVENT);
+   v_event_kind_t ev_kind;
 
-   if (optional(tPOSEDGE))
-      vlog_set_subkind(v, V_EVENT_POSEDGE);
-   else if (optional(tNEGEDGE))
-      vlog_set_subkind(v, V_EVENT_NEGEDGE);
-   else if (optional(tEDGE))
-      vlog_set_subkind(v, V_EVENT_EDGE);
-   else
-      vlog_set_subkind(v, V_EVENT_LEVEL);
+   switch (one_of(tPOSEDGE, tNEGEDGE, tEDGE)) {
+   case tPOSEDGE:
+      ev_kind = V_EVENT_POSEDGE;
+      break;
+   case tNEGEDGE:
+      ev_kind = V_EVENT_NEGEDGE;
+      break;
+   case tEDGE:
+      ev_kind = V_EVENT_EDGE;
+      break;
+   }
 
-   return v;
+   vlog_set_subkind(v, ev_kind);
 }
 
 static vlog_node_t p_scalar_timing_check_condition(void)
@@ -6336,7 +6339,9 @@ static vlog_node_t p_timing_check_event(void)
    vlog_node_t v = vlog_new(V_TCHECK_EVENT);
 
    if (scan(tPOSEDGE, tNEGEDGE, tEDGE)) {
-      vlog_node_t v_e = p_timing_check_event_control();
+      vlog_node_t v_e = vlog_new(V_EVENT);
+      p_timing_check_event_control(v_e);
+
       vlog_set_value(v_e, p_specify_terminal_descriptor());
       vlog_set_loc(v_e, CURRENT_LOC);
       vlog_add_param(v, v_e);
@@ -6357,14 +6362,19 @@ static vlog_node_t p_controlled_timing_check_event(void)
 
    BEGIN("controlled timing check event");
 
-   p_timing_check_event_control();
+   vlog_node_t v = vlog_new(V_TCHECK_EVENT);
 
-   (void)p_specify_terminal_descriptor();
+   vlog_node_t v_e = vlog_new(V_EVENT);
+   p_timing_check_event_control(v_e);
+
+   vlog_set_value(v_e, p_specify_terminal_descriptor());
+   vlog_set_loc(v_e, CURRENT_LOC);
+   vlog_add_param(v, v_e);
 
    if (optional(tTRPLAMP))
-      p_timing_check_condition();
+      vlog_add_param(v, p_timing_check_condition());
 
-   return NULL;
+   return v;
 }
 
 static vlog_node_t p_setup_or_hold_timing_check(void)
@@ -6467,15 +6477,17 @@ static vlog_node_t p_width_timing_check(void)
    consume(tDLRWIDTH);
    consume(tLPAREN);
 
-   (void)p_controlled_timing_check_event();
+   vlog_node_t v = vlog_new(V_TCHECK);
+   vlog_set_subkind(v, V_TCHECK_WIDTH);
+   vlog_add_param(v, p_controlled_timing_check_event());
 
    consume(tCOMMA);
 
-   (void)p_expression();
+   vlog_add_param(v, p_expression());
 
    consume(tCOMMA);
 
-   (void)p_constant_expression();
+   vlog_add_param(v, p_constant_expression());
 
    if (optional(tCOMMA)) {
       if (peek() == tID)
@@ -6485,7 +6497,9 @@ static vlog_node_t p_width_timing_check(void)
    consume(tRPAREN);
    consume(tSEMI);
 
-   return NULL;
+   vlog_set_loc(v, CURRENT_LOC);
+
+   return v;
 }
 
 static vlog_node_t p_delayed_data_or_reference(void)
@@ -6510,11 +6524,13 @@ static vlog_node_t p_period_timing_check(void)
    consume(tDLRPERIOD);
    consume(tLPAREN);
 
-   (void)p_controlled_timing_check_event();
+   vlog_node_t v = vlog_new(V_TCHECK);
+   vlog_set_subkind(v, V_TCHECK_PERIOD);
+   vlog_add_param(v, p_controlled_timing_check_event());
 
    consume(tCOMMA);
 
-   (void)p_expression();
+   vlog_add_param(v, p_expression());
 
    if (optional(tCOMMA)) {
       if (peek() == tID)
@@ -6524,7 +6540,9 @@ static vlog_node_t p_period_timing_check(void)
    consume(tRPAREN);
    consume(tSEMI);
 
-   return NULL;
+   vlog_set_loc(v, CURRENT_LOC);
+
+   return v;
 }
 
 static vlog_node_t p_setuphold_or_recrem_timing_check(void)
