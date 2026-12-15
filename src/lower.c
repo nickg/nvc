@@ -5456,12 +5456,22 @@ static vcode_reg_t lower_cond_value(lower_unit_t *lu, tree_t expr)
 
       vcode_reg_t result_reg = lower_rvalue(lu, tree_result(c));
 
+      if (type_is_array(type) && !type_is_unconstrained(type)) {
+         vcode_reg_t locus = lower_debug_locus(tree_result(c));
+         lower_check_array_sizes(lu, type, tree_type(tree_result(c)),
+                                 VCODE_INVALID_REG, result_reg, locus);
+      }
+
       if (type_is_array(type) && type_const_bounds(type)) {
          vcode_reg_t count_reg =
             lower_array_total_len(lu, type, VCODE_INVALID_REG);
          vcode_reg_t dest_reg = emit_index(temp_var, VCODE_INVALID_REG);
          vcode_reg_t src_reg = lower_array_data(result_reg);
          emit_copy(dest_reg, src_reg, count_reg);
+      }
+      else if (type_is_array(type)) {
+         type_t rtype = tree_type(tree_result(c));
+         emit_store(lower_coerce_arrays(lu, rtype, type, result_reg), temp_var);
       }
       else if (type_is_record(type)) {
          vcode_reg_t dest_reg = emit_index(temp_var, VCODE_INVALID_REG);
@@ -5483,7 +5493,8 @@ static vcode_reg_t lower_cond_value(lower_unit_t *lu, tree_t expr)
    if (exit_bb != VCODE_INVALID_BLOCK)
       vcode_select_block(exit_bb);
 
-   if (type_is_scalar(type))
+   if (type_is_scalar(type)
+       || (type_is_array(type) && !type_const_bounds(type)))
       return emit_load(temp_var);
    else
       return emit_index(temp_var, VCODE_INVALID_REG);
