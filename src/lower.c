@@ -10007,17 +10007,23 @@ static void lower_decl(lower_unit_t *lu, tree_t decl, gen_stack_t *gs)
             lower_type_bounds_var(lu, type);
 
          if (type_is_representable(type)) {
+            ident_t value = ident_prefix(id, ident_new("value"), '$');
+            if (unit_registry_query(lu->registry, value))
+               break;   // Base type shared with another instance
+
             ident_t image = ident_prefix(id, ident_new("image"), '$');
             unit_registry_defer2(lu->registry, image, lu, MIR_UNIT_FUNCTION,
                                  vhdl_lower_image_helper, obj);
 
-            ident_t value = ident_prefix(id, ident_new("value"), '$');
             unit_registry_defer(lu->registry, value, lu, emit_function,
                                 lower_value_helper, NULL, obj);
          }
 
          if (!type_is_homogeneous(type) && can_be_signal(type)) {
             ident_t resolved = ident_prefix(id, ident_new("resolved"), '$');
+            if (unit_registry_query(lu->registry, resolved))
+               break;   // Base type shared with another instance
+
             unit_registry_defer(lu->registry, resolved, lu, emit_function,
                                 lower_resolved_helper, NULL, obj);
 
@@ -10040,6 +10046,9 @@ static void lower_decl(lower_unit_t *lu, tree_t decl, gen_stack_t *gs)
 
          if (!lower_trivially_copyable(type)) {
             ident_t copy = ident_prefix(id, ident_new("copy"), '$');
+            if (unit_registry_query(lu->registry, copy))
+               break;   // Base type shared with another instance
+
             unit_registry_defer(lu->registry, copy, lu, emit_function,
                                 lower_copy_helper, NULL, obj);
          }
