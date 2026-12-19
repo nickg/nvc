@@ -11971,7 +11971,14 @@ static vcode_reg_t lower_constrain_port(lower_unit_t *lu, tree_t port, int pos,
       vcode_reg_t bounds_reg = VCODE_INVALID_REG;
       if (map_regs[i] != VCODE_INVALID_REG)
          bounds_reg = map_regs[i];
-      else if (tree_kind(value) != T_TYPE_CONV) {
+      else if (tree_kind(value) == T_TYPE_CONV) {
+         // The bounds come from the type conversion if it is to a
+         // constrained subtype, otherwise from the formal name below
+         type_t type = tree_type(value);
+         if (!type_is_unconstrained(type))
+            bounds_reg = lower_get_type_bounds(lu, type);
+      }
+      else {
          // Has conversion function or inertial expression
          if (tree_kind(value) == T_INERTIAL)
             value = tree_value(value);
