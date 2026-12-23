@@ -1365,7 +1365,7 @@ tree_t tree_rewrite(tree_t t, tree_rewrite_pre_fn_t pre_fn,
       return t;
 
    object_rewrite_ctx_t ctx = {
-      .generation = object_next_generation(),
+      .cache      = object_table_new(sizeof(object_t *)),
       .context    = context,
       .arena      = arena,
    };
@@ -1376,7 +1376,7 @@ tree_t tree_rewrite(tree_t t, tree_rewrite_pre_fn_t pre_fn,
    ctx.post_fn[OBJECT_TAG_TYPE] = (object_rewrite_post_fn_t)type_post_fn;
 
    object_t *result = object_rewrite(&(t->object), &ctx);
-   free(ctx.cache);
+   object_table_free(ctx.cache);
    return container_of(result, struct _tree, object);
 }
 

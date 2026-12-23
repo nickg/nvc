@@ -93,3 +93,5 @@ Some more general coding guidelines:
 
 * Avoid writing excessive amounts of comments unless it is particularly
   difficult to understand the code without them.
+
+* Single sentence comments do not end with a full stop.

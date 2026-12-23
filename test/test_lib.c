@@ -325,6 +325,90 @@ START_TEST(test_lib_save)
 }
 END_TEST
 
+START_TEST(test_object_table)
+{
+   make_new_arena();
+
+   tree_t root = tree_new(T_ARCH);
+   tree_set_ident(root, ident_new("TEST_LIB.first"));
+
+   object_t *first = tree_to_object(root);
+   object_table_t *table = object_table_new(sizeof(unsigned));
+   fail_unless(object_table_get(table, first) == NULL);
+
+   unsigned *entry = object_table_alloc(table, first);
+   fail_unless(*entry == 0);
+   fail_unless(object_table_get(table, first) == entry);
+
+   // Force both block and page growth, including a partially used page
+   const unsigned count = OBJECT_PAGE_SZ / OBJECT_ALIGN + 1;
+   for (unsigned i = 0; i < count; i++) {
+      tree_t stmt = tree_new(T_NULL);
+      tree_add_stmt(root, stmt);
+      object_t *obj = tree_to_object(stmt);
+      fail_unless(object_table_get(table, obj) == NULL);
+      unsigned *slot = object_table_alloc(table, obj);
+      *slot = i + 1;
+   }
+
+   make_new_arena();
+
+   tree_t other = tree_new(T_ARCH);
+   tree_set_ident(other, ident_new("TEST_LIB.second"));
+
+   freeze_global_arena();
+
+   object_t *second = tree_to_object(other);
+   fail_unless(object_table_get(table, second) == NULL);
+
+   unsigned *slot = object_table_alloc(table, second);
+   *slot = 42;
+   fail_unless(object_table_alloc(table, first) == entry);
+   fail_unless(*entry == 0);
+   fail_unless(object_table_get(table, second) == slot);
+
+   object_table_t *another = object_table_new(sizeof(char));
+   fail_unless(object_table_get(another, first) == NULL);
+   *(char *)object_table_alloc(another, first) = 'a';
+   object_table_free(another);
+
+   for (unsigned i = 0; i < count; i++) {
+      object_t *obj = tree_to_object(tree_stmt(root, i));
+      unsigned *value = object_table_get(table, obj);
+      fail_unless(value != NULL && *value == i + 1);
+   }
+   object_table_free(table);
+}
+END_TEST
+
+static tree_t rewrite_null(tree_t t, void *context)
+{
+   unsigned *calls = context;
+   (*calls)++;
+   return tree_kind(t) == T_NULL ? NULL : t;
+}
+
+START_TEST(test_rewrite_cache)
+{
+   make_new_arena();
+
+   tree_t root = tree_new(T_ARCH);
+   tree_set_ident(root, ident_new("TEST_LIB.rewrite"));
+   tree_t stmt = tree_new(T_NULL);
+   tree_add_stmt(root, stmt);
+   tree_add_stmt(root, stmt);
+   tree_add_stmt(root, root);
+
+   unsigned calls = 0;
+   fail_unless(tree_rewrite(root, NULL, rewrite_null, NULL, &calls) == root);
+   fail_unless(calls == 2);
+   fail_unless(tree_stmts(root) == 1);
+   fail_unless(tree_stmt(root, 0) == root);
+
+   freeze_global_arena();
+}
+END_TEST
+
 Suite *get_lib_tests(void)
 {
    Suite *s = suite_create("lib");
@@ -334,6 +418,8 @@ Suite *get_lib_tests(void)
    tcase_add_test(tc_core, test_lib_new);
    tcase_add_test(tc_core, test_lib_fopen);
    tcase_add_test(tc_core, test_lib_save);
+   tcase_add_test(tc_core, test_object_table);
+   tcase_add_test(tc_core, test_rewrite_cache);
    suite_add_tcase(s, tc_core);
 
    return s;

@@ -50,6 +50,7 @@ typedef struct _object_arena {
    uint32_t        flags;
    generation_t    generation;
    arena_key_t     key;
+   uint16_t        page_count;
    arena_array_t   deps;
    object_t       *root;
    obj_src_t       source;
@@ -103,6 +104,25 @@ static arena_array_t   all_arenas;
 static object_arena_t *global_arena = NULL;
 static chash_t        *arena_lookup;
 
+typedef struct {
+   uint64_t present;
+   _Alignas(max_align_t) unsigned char data[];
+} table_block_t;
+
+typedef struct {
+   uint64_t       used;
+   table_block_t *blocks[OBJECT_PAGE_SZ / OBJECT_ALIGN / 64];
+} table_page_t;
+
+typedef A(table_page_t *) table_pages_t;
+
+struct _object_table {
+   size_t           elemsz;
+   arena_key_t      first_key;
+   table_pages_t    first;
+   A(table_pages_t) others;
+};
+
 static inline bool object_in_arena_p(object_arena_t *arena, object_t *object)
 {
    return (void *)object >= arena->base && (void *)object < arena->limit;
@@ -113,6 +133,106 @@ static inline object_arena_t *__object_arena(object_t *object)
    assert(object->arena < all_arenas.count);
    assert(object->arena != 0);
    return all_arenas.items[object->arena];
+}
+
+object_table_t *object_table_new(size_t elemsz)
+{
+   assert(elemsz > 0);
+   object_table_t *table = xcalloc(sizeof(object_table_t));
+   table->elemsz = elemsz;
+   return table;
+}
+
+static void table_free_pages(table_pages_t *pages)
+{
+   for (unsigned i = 0; i < pages->count; i++) {
+      table_page_t *page = pages->items[i];
+      if (page == NULL)
+         continue;
+
+      for (uint64_t used = page->used; used; used &= used - 1)
+         free(page->blocks[__builtin_ctzll(used)]);
+      free(page);
+   }
+   ACLEAR(*pages);
+}
+
+void object_table_free(object_table_t *table)
+{
+   table_free_pages(&table->first);
+   for (unsigned i = 0; i < table->others.count; i++)
+      table_free_pages(&table->others.items[i]);
+   ACLEAR(table->others);
+   free(table);
+}
+
+static void *table_access(object_table_t *table, object_t *object,
+                          bool alloc, bool *present)
+{
+   // Most passes only touch one arena, regardless of its key
+   table_pages_t *pages = &table->first;
+   const arena_key_t key = object->arena;
+   if (key != table->first_key) {
+      if (table->first_key == 0) {
+         if (!alloc)
+            return NULL;
+         table->first_key = key;
+      }
+      else {
+         if (key >= table->others.count) {
+            if (!alloc)
+               return NULL;
+            while (key >= table->others.count)
+               APUSH(table->others, ((table_pages_t){ 0 }));
+         }
+         pages = &table->others.items[key];
+      }
+   }
+
+   object_arena_t *arena = __object_arena(object);
+   const size_t index = ((void *)object - arena->base) / OBJECT_PAGE_SZ;
+   if (index >= pages->count || pages->items[index] == NULL) {
+      if (!alloc)
+         return NULL;
+      while (index >= pages->count)
+         APUSH(*pages, NULL);
+      pages->items[index] = xcalloc(sizeof(table_page_t));
+   }
+
+   table_page_t *page = pages->items[index];
+   const unsigned block = object->page_index / 64;
+   const unsigned bit = object->page_index % 64;
+   assert(block < ARRAY_LEN(page->blocks));
+
+   table_block_t *b = page->blocks[block];
+   if (b == NULL && !alloc)
+      return NULL;
+   else if (b == NULL) {
+      b = xcalloc_flex(sizeof(table_block_t), 64, table->elemsz);
+      page->blocks[block] = b;
+      page->used |= UINT64_C(1) << block;
+   }
+
+   const uint64_t mask = UINT64_C(1) << bit;
+   if (present != NULL)
+      *present = (b->present & mask) != 0;
+
+   if (alloc)
+      b->present |= mask;
+   else if (!(b->present & mask))
+      return NULL;
+
+   return b->data + bit * table->elemsz;
+}
+
+void *object_table_get(object_table_t *table, object_t *object)
+{
+   return table_access(table, object, false, NULL);
+}
+
+void *object_table_alloc(object_table_t *table, object_t *object)
+{
+   return table_access(table, object, true, NULL);
 }
 
 static ident_t object_arena_name(object_arena_t *arena)
@@ -521,6 +641,11 @@ object_t *object_new(object_arena_t *arena,
    if (arena->root == NULL && is_gc_root(class, kind))
       arena->root = object;
 
+   // Number objects by the page containing their first byte
+   object->page_index = arena->page_count++;
+   if (((uintptr_t)object & OBJECT_PAGE_MASK) + size >= OBJECT_PAGE_SZ)
+      arena->page_count = 0;
+
    object->kind  = kind;
    object->tag   = class->tag;
    object->arena = arena->key;
@@ -704,19 +829,10 @@ object_t *object_rewrite(object_t *object, object_rewrite_ctx_t *ctx)
    if (!object_in_arena_p(ctx->arena, object))
       return object;
 
-   const ptrdiff_t index =
-      ((void *)object - ctx->arena->base) >> OBJECT_ALIGN_BITS;
-
-   // New objects can be allocated while rewrite is in progress so we
-   // need to check if the index is greater than the current cache size
-   if (unlikely(ctx->cache == NULL || index >= ctx->cache_sz)) {
-      ctx->cache_sz = (ctx->arena->alloc - ctx->arena->base) / OBJECT_ALIGN;
-      ctx->cache = xrealloc_array(ctx->cache, sizeof(object_t *),
-                                  ctx->cache_sz);
-   }
-
-   if (object_marked_p(object, ctx->generation)) {
-      if (ctx->cache[index] == (object_t *)-1) {
+   bool present;
+   object_t **slot = table_access(ctx->cache, object, true, &present);
+   if (present) {
+      if (*slot == (object_t *)-1) {
          // Found a circular reference: eagerly rewrite the object now
          // and break the cycle
          if (ctx->post_fn[object->tag] != NULL) {
@@ -724,18 +840,18 @@ object_t *object_rewrite(object_t *object, object_rewrite_ctx_t *ctx)
                (*ctx->pre_fn[object->tag])(object, ctx->context);
             object_t *new = object_rewrite_iter(object, ctx);
             object_write_barrier(object, new);
-            return (ctx->cache[index] = new);
+            return (*slot = new);
          }
          else
-            return (ctx->cache[index] = object);
+            return (*slot = object);
       }
       else {
          // Already rewritten this tree so return the cached version
-         return ctx->cache[index];
+         return *slot;
       }
    }
 
-   ctx->cache[index] = (object_t *)-1;  // Rewrite in progress marker
+   *slot = (object_t *)-1;  // Rewrite in progress marker
 
    if (ctx->pre_fn[object->tag] != NULL)
       (*ctx->pre_fn[object->tag])(object, ctx->context);
@@ -779,17 +895,17 @@ object_t *object_rewrite(object_t *object, object_rewrite_ctx_t *ctx)
       }
    }
 
-   if (ctx->cache[index] != (object_t *)-1) {
+   if (*slot != (object_t *)-1) {
       // The cache was already updated due to a circular reference
-      return ctx->cache[index];
+      return *slot;
    }
    else if (ctx->post_fn[object->tag] != NULL) {
       object_t *new = object_rewrite_iter(object, ctx);
       object_write_barrier(object, new);
-      return (ctx->cache[index] = new);
+      return (*slot = new);
    }
    else
-      return (ctx->cache[index] = object);
+      return (*slot = object);
 }
 
 static void object_write_ref(object_t *object, fbuf_t *f)

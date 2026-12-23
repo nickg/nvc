@@ -44,3 +44,5 @@ IR.  E.g. `NVC_LOWER_VERBOSE=1` to print all units or
 environment variables are available.
 
 Keep edits minimal where possible.
+
+Always follow the code style rules in [STYLE.md](./contrib/STYLE.md).

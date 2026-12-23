@@ -160,12 +160,20 @@ struct _object {
    uint8_t      kind;
    uint8_t      tag;
    arena_key_t  arena;
-   uint16_t     __pad;
+   uint16_t     page_index;
    loc_t        loc;
    item_t       items[0];
 };
 
 STATIC_ASSERT(sizeof(object_t) == 16);
+
+// Pass-local storage. Entries are zeroed on first allocation and their
+// addresses remain stable until the table is freed. The objects must
+// outlive the table. Lookup returns NULL for an unallocated entry.
+object_table_t *object_table_new(size_t elemsz);
+void object_table_free(object_table_t *table);
+void *object_table_get(object_table_t *table, object_t *object);
+void *object_table_alloc(object_table_t *table, object_t *object);
 
 typedef bool (*object_copy_pred_t)(object_t *, void *);
 typedef bool (*object_copy_fn_t)(object_t *, void *);
@@ -185,9 +193,7 @@ typedef void (*object_rewrite_pre_fn_t)(object_t *, void *);
 typedef object_t *(*object_rewrite_post_fn_t)(object_t *, void *);
 
 typedef struct {
-   object_t                 **cache;
-   unsigned                   cache_sz;
-   generation_t               generation;
+   object_table_t            *cache;
    object_rewrite_pre_fn_t    pre_fn[OBJECT_TAG_COUNT];
    object_rewrite_post_fn_t   post_fn[OBJECT_TAG_COUNT];
    void                      *context;

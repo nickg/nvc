@@ -816,7 +816,7 @@ vlog_node_t vlog_rewrite(vlog_node_t v, vlog_rewrite_pre_fn_t pre_fn,
       return v;
 
    object_rewrite_ctx_t ctx = {
-      .generation = object_next_generation(),
+      .cache      = object_table_new(sizeof(object_t *)),
       .context    = context,
       .arena      = arena,
    };
@@ -825,7 +825,7 @@ vlog_node_t vlog_rewrite(vlog_node_t v, vlog_rewrite_pre_fn_t pre_fn,
    ctx.post_fn[OBJECT_TAG_VLOG] = (object_rewrite_post_fn_t)post_fn;
 
    object_t *result = object_rewrite(&(v->object), &ctx);
-   free(ctx.cache);
+   object_table_free(ctx.cache);
    return container_of(result, struct _vlog_node, object);
 }
 

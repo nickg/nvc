@@ -28,6 +28,7 @@
 
 typedef struct _lib *lib_t;
 typedef struct _object object_t;
+typedef struct _object_table object_table_t;
 typedef struct _object_arena object_arena_t;
 typedef struct _ident *ident_t;
 typedef struct _tree *tree_t;
