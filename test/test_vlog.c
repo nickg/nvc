@@ -1616,8 +1616,8 @@ START_TEST(test_pp9)
 
    // Test that macro expansion inside tokens works correctly in
    // precise mode (used during analysis).  32'd`MY_VAL should
-   // expand to 32'd42 without location tracking directives
-   // breaking the number literal.
+   // expand to 32'd42 and `MY_WIDTH'h4 to 8'h4 without location
+   // tracking directives breaking the number literal.
    LOCAL_TEXT_BUF tb = tb_new();
    vlog_preprocess(tb, true);   // precise=true, as in -a
 

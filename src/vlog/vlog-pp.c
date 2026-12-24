@@ -821,11 +821,20 @@ static void p_text_macro_usage(void)
    const char last = outlen > 0 ? tb_get(output)[outlen - 1] : '\0';
    const bool at_boundary = last == '\0' || last == ' '
       || last == '\t' || last == '\n';
+
+   // Likewise the token must not continue after the macro (e.g.
+   // `WIDTH'h10)
+   char next;
+   const bool at_end = !scan_peek(get_input_buffer(), &next)
+      || !(isalnum_iso88591(next) || next == '_' || next == '$'
+           || next == '\'');
+
    loc_t loc = state.last_loc;
    if (loc_invalid_p(&loc) && macro_locs.count > 0)
       loc = ATOP(macro_locs);
 
-   const bool emit_loc = emit_locs && at_boundary && !loc_invalid_p(&loc);
+   const bool emit_loc =
+      emit_locs && at_boundary && at_end && !loc_invalid_p(&loc);
 
    if (emit_loc)
       tb_printf(output, "\n`__nvc_push \"`%pi\",%d:%d,%d\n", name,
