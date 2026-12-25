@@ -1346,6 +1346,7 @@ wide7           verilog
 signed4         verilog
 string2         verilog,gold
 ivtest40        verilog
+vcomb1          verilog
 select18        verilog
 select19        verilog
 select20        verilog

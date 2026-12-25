@@ -466,6 +466,12 @@ vlog_node_t vlog_longest_static_prefix(vlog_node_t v)
       case V_PARAM_DECL:
       case V_LOCALPARAM:
       case V_LOCAL_DECL:
+      case V_SPECPARAM:
+      case V_GENVAR_DECL:
+      case V_ENUM_NAME:
+      case V_TYPE_DECL:
+      case V_TF_PORT_DECL:
+      case V_FUNC_DECL:
          return NULL;
       default:
          return v;

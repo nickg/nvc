@@ -817,6 +817,61 @@ static void vlog_check_inst_list(vlog_node_t v)
    vlog_check_stmts(v);
 }
 
+static void vlog_check_no_timing(vlog_node_t v)
+{
+   switch (vlog_kind(v)) {
+   case V_TIMING:
+   case V_WAIT:
+      error_at(vlog_loc(v), "always_comb and always_latch procedures cannot "
+               "contain timing controls");
+      break;
+   case V_BASSIGN:
+      if (vlog_has_delay(v))
+         error_at(vlog_loc(v), "always_comb and always_latch procedures "
+                  "cannot contain timing controls");
+      break;
+   case V_IF:
+      {
+         const int nconds = vlog_conds(v);
+         for (int i = 0; i < nconds; i++)
+            vlog_check_no_timing(vlog_cond(v, i));
+      }
+      break;
+   case V_COND:
+   case V_SEQ_BLOCK:
+   case V_CASE:
+   case V_CASE_ITEM:
+   case V_FOR_LOOP:
+   case V_WHILE:
+   case V_REPEAT:
+   case V_FOREVER:
+      {
+         const int nstmts = vlog_stmts(v);
+         for (int i = 0; i < nstmts; i++)
+            vlog_check_no_timing(vlog_stmt(v, i));
+      }
+      break;
+   default:
+      break;
+   }
+}
+
+static void vlog_check_always(vlog_node_t v)
+{
+   vlog_check_stmts(v);
+
+   switch (vlog_subkind(v)) {
+   case V_ALWAYS_COMB:
+   case V_ALWAYS_LATCH:
+      // See 1800-2023 section 9.2.2.2
+      if (vlog_stmts(v) > 0)
+         vlog_check_no_timing(vlog_stmt(v, 0));
+      break;
+   default:
+      break;
+   }
+}
+
 static void vlog_check_mod_inst(vlog_node_t v)
 {
    const int nparams = vlog_params(v);
@@ -1339,8 +1394,10 @@ void vlog_check(vlog_node_t v)
    case V_ENUM_NAME:
       vlog_check_enum_name(v);
       break;
-   case V_INITIAL:
    case V_ALWAYS:
+      vlog_check_always(v);
+      break;
+   case V_INITIAL:
    case V_FINAL:
    case V_FOREVER:
       vlog_check_stmts(v);

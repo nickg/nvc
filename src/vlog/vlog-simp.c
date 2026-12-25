@@ -90,8 +90,52 @@ static vlog_node_t simp_port_decl(vlog_node_t v, vlog_node_t mod)
 }
 
 static void build_sensitivity(vlog_node_t ctrl, vlog_node_t v, hset_t *set,
+                              bool is_comb);
+
+static void build_index_sensitivity(vlog_node_t ctrl, vlog_node_t v,
+                                    hset_t *set, bool is_comb)
+{
+   // Expressions used to select an element of the target of an assignment
+   // are part of the sensitivity list, see 1800-2023 section 9.4.2.2
+
+   switch (vlog_kind(v)) {
+   case V_BIT_SELECT:
+      {
+         build_index_sensitivity(ctrl, vlog_value(v), set, is_comb);
+
+         const int nparams = vlog_params(v);
+         for (int i = 0; i < nparams; i++)
+            build_sensitivity(ctrl, vlog_param(v, i), set, is_comb);
+      }
+      break;
+   case V_PART_SELECT:
+      build_index_sensitivity(ctrl, vlog_value(v), set, is_comb);
+      build_sensitivity(ctrl, vlog_left(v), set, is_comb);
+      build_sensitivity(ctrl, vlog_right(v), set, is_comb);
+      break;
+   case V_MEMBER_REF:
+      build_index_sensitivity(ctrl, vlog_value(v), set, is_comb);
+      break;
+   case V_CONCAT:
+      {
+         const int nparams = vlog_params(v);
+         for (int i = 0; i < nparams; i++)
+            build_index_sensitivity(ctrl, vlog_param(v, i), set, is_comb);
+      }
+      break;
+   default:
+      break;
+   }
+}
+
+static void build_sensitivity(vlog_node_t ctrl, vlog_node_t v, hset_t *set,
                               bool is_comb)
 {
+   const vlog_kind_t kind = vlog_kind(v);
+   if (kind == V_BASSIGN || kind == V_NBASSIGN || kind == V_OP_ASSIGN
+       || kind == V_ASSIGN)
+      build_index_sensitivity(ctrl, vlog_target(v), set, is_comb);
+
    switch (vlog_kind(v)) {
    case V_NBASSIGN:
    case V_BASSIGN:
@@ -118,36 +162,17 @@ static void build_sensitivity(vlog_node_t ctrl, vlog_node_t v, hset_t *set,
    case V_HIER_REF:
       {
          vlog_node_t lsp = vlog_longest_static_prefix(v);
-         if (lsp == NULL)
-            break;
-         else if (lsp == v) {
+         if (lsp == v) {
             vlog_node_t e = vlog_new(V_EVENT);
             vlog_set_subkind(e, V_EVENT_LEVEL);
             vlog_set_value(e, v);
             vlog_set_loc(e, vlog_loc(ctrl));
 
             vlog_add_param(ctrl, e);
-        }
-        else {
+         }
+         else if (kind != V_REF && kind != V_HIER_REF) {
             build_sensitivity(ctrl, vlog_value(v), set, is_comb);
-
-            switch (vlog_kind(v)) {
-            case V_BIT_SELECT:
-               {
-                  const int nparams = vlog_params(v);
-                  for (int i = 0; i < nparams; i++)
-                     build_sensitivity(ctrl, vlog_param(v, i), set, is_comb);
-               }
-               break;
-            case V_PART_SELECT:
-               build_sensitivity(ctrl, vlog_left(v), set, is_comb);
-               build_sensitivity(ctrl, vlog_right(v), set, is_comb);
-               break;
-            case V_MEMBER_REF:
-               break;
-            default:
-               should_not_reach_here();
-            }
+            build_index_sensitivity(ctrl, v, set, is_comb);
          }
       }
       break;
@@ -172,10 +197,13 @@ static void build_sensitivity(vlog_node_t ctrl, vlog_node_t v, hset_t *set,
       }
       break;
    case V_CASE:
+   case V_WHILE:
+   case V_REPEAT:
       build_sensitivity(ctrl, vlog_value(v), set, is_comb);
       // Fall-through
    case V_CASE_ITEM:
    case V_TIMING:
+   case V_FOREVER:
       {
          const int nstmts = vlog_stmts(v);
          for (int i = 0; i < nstmts; i++)
@@ -184,7 +212,11 @@ static void build_sensitivity(vlog_node_t ctrl, vlog_node_t v, hset_t *set,
       break;
    case V_FUNC_DECL:
    case V_TASK_DECL:
-      {
+      if (hset_contains(set, v))
+         break;   // Recursive call
+      else {
+         hset_insert(set, v);
+
          // Ignore task/function ports
          const int nports = vlog_ports(v);
          for (int i = 0; i < nports; i++)
@@ -244,6 +276,35 @@ static void build_sensitivity(vlog_node_t ctrl, vlog_node_t v, hset_t *set,
    case V_POSTFIX:
    case V_PREFIX:
       build_sensitivity(ctrl, vlog_target(v), set, is_comb);
+      break;
+   case V_EMPTY:
+   case V_NULL:
+   case V_DISABLE:
+      break;
+   case V_CAST:
+   case V_VOID_CALL:
+   case V_MIN_TYP_MAX:
+      build_sensitivity(ctrl, vlog_value(v), set, is_comb);
+      break;
+   case V_RETURN:
+      if (vlog_has_value(v))
+         build_sensitivity(ctrl, vlog_value(v), set, is_comb);
+      break;
+   case V_PATTERN_EXPR:
+      {
+         const int nparams = vlog_params(v);
+         for (int i = 0; i < nparams; i++)
+            build_sensitivity(ctrl, vlog_right(vlog_param(v, i)), set, is_comb);
+      }
+      break;
+   case V_ASSERT:
+      {
+         build_sensitivity(ctrl, vlog_value(v), set, is_comb);
+
+         const int nconds = vlog_conds(v);
+         for (int i = 0; i < nconds; i++)
+            build_sensitivity(ctrl, vlog_cond(v, i), set, is_comb);
+      }
       break;
    default:
       fatal_at(vlog_loc(v), "cannot handle %s in build_sensitivity",

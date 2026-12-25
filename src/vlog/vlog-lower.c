@@ -2138,6 +2138,9 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
    case V_HIER_REF:
       {
          switch (vlog_kind(vlog_ref(v))) {
+         case V_ENUM_NAME:
+         case V_TYPE_DECL:
+            return MIR_NULL_VALUE;
          case V_PORT_DECL:
          case V_NET_DECL:
          case V_VAR_DECL:
@@ -2164,8 +2167,9 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
       break;
    case V_BIT_SELECT:
    case V_PART_SELECT:
+   case V_MEMBER_REF:
       {
-         mir_value_t trigger;
+         mir_value_t trigger = MIR_NULL_VALUE;
          vlog_node_t prefix = vlog_longest_static_prefix(v);
          if (prefix == v) {
             vlog_select_t lvalue = vlog_lower_select(g, v);
@@ -2175,7 +2179,7 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
 
             trigger = mir_build_level_trigger(g->mu, nets, lvalue.count);
          }
-         else
+         else if (prefix != NULL)
             trigger = vlog_lower_trigger(g, prefix);
 
          if (kind == V_BIT_SELECT) {
@@ -2185,7 +2189,7 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
                trigger = vlog_or_triggers(g, 2, trigger, p);
             }
          }
-         else {
+         else if (kind == V_PART_SELECT) {
             mir_value_t left = vlog_lower_trigger(g, vlog_left(v));
             trigger = vlog_or_triggers(g, 2, trigger, left);
          }
@@ -2223,6 +2227,8 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
          }
       }
    case V_NUMBER:
+   case V_REAL:
+   case V_STRING:
       return MIR_NULL_VALUE;
    case V_BINARY:
       {
@@ -2232,6 +2238,7 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
          return vlog_or_triggers(g, 2, left, right);
       }
    case V_UNARY:
+   case V_CAST:
       return vlog_lower_trigger(g, vlog_value(v));
    case V_COND_EXPR:
       {
@@ -2243,6 +2250,7 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
       }
    case V_CONCAT:
    case V_USER_FCALL:
+   case V_SYS_FCALL:
       {
          mir_value_t trigger = MIR_NULL_VALUE;
          const int nparams = vlog_params(v);
@@ -3286,6 +3294,10 @@ static void vlog_lower_sensitivity(vlog_gen_t *g, vlog_node_t v)
    case V_HIER_REF:
       {
          switch (vlog_kind(vlog_ref(v))) {
+         case V_ENUM_NAME:
+         case V_SPECPARAM:
+         case V_TYPE_DECL:
+            break;
          case V_PORT_DECL:
          case V_NET_DECL:
          case V_VAR_DECL:
@@ -3344,6 +3356,7 @@ static void vlog_lower_sensitivity(vlog_gen_t *g, vlog_node_t v)
       vlog_lower_sensitivity(g, vlog_right(v));
       break;
    case V_UNARY:
+   case V_CAST:
       vlog_lower_sensitivity(g, vlog_value(v));
       break;
    case V_COND_EXPR:
