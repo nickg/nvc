@@ -4146,6 +4146,55 @@ static jit_value_t irgen_arith_xbits(jit_irgen_t *g, jit_value_t left,
    return result;
 }
 
+static void irgen_vector_shift(jit_irgen_t *g, mir_value_t n, mir_vec_op_t op)
+{
+   mir_value_t left = mir_get_arg(g->mu, n, 1);
+   mir_value_t right = mir_get_arg(g->mu, n, 2);
+
+   const int size = mir_get_size(g->mu, mir_get_type(g->mu, left));
+   const int nplanes = mir_is(g->mu, left, MIR_TYPE_VEC4) ? 2 : 1;
+
+   jit_value_t amount = irgen_get_value(g, right);
+   jit_value_t mask = irgen_vector_mask(size);
+
+   // The X and Z bits move with the value
+   jit_value_t planes[2];
+   for (int i = 0; i < nplanes; i++) {
+      jit_value_t input =
+         i == 0 ? irgen_get_value(g, left) : irgen_get_slot(g, left, i);
+
+      planes[i] = irgen_alloc_temp(g);
+
+      switch (op) {
+      case MIR_VEC_SLL:
+         j_shl(g, planes[i], input, amount);
+         break;
+      case MIR_VEC_SRL:
+         j_shr(g, planes[i], input, amount);
+         break;
+      case MIR_VEC_SRA:
+         j_asr(g, planes[i], irgen_sign_extend(g, input, size), amount);
+         break;
+      default:
+         should_not_reach_here();
+      }
+
+      j_and(g, planes[i], planes[i], mask);
+   }
+
+   if (nplanes == 2) {
+      // The result is unknown if any bit of the shift amount is X or Z,
+      // see 1800-2023 section 11.4.10
+      jit_value_t zero = jit_value_from_int64(0);
+      j_cmp(g, JIT_CC_NE, irgen_get_slot(g, right, 1), zero);
+      for (int i = 0; i < nplanes; i++)
+         j_csel(g, planes[i], mask, planes[i]);
+   }
+
+   for (int i = 0; i < nplanes; i++)
+      j_mov(g, irgen_get_slot(g, n, i), planes[i]);
+}
+
 static void irgen_op_binary(jit_irgen_t *g, mir_value_t n)
 {
    mir_value_t left = mir_get_arg(g->mu, n, 1);
@@ -4219,6 +4268,16 @@ static void irgen_op_binary(jit_irgen_t *g, mir_value_t n)
          j_recv(g, irgen_get_slot(g, n, 1), 1);
 
       return;
+   }
+
+   switch (op) {
+   case MIR_VEC_SLL:
+   case MIR_VEC_SRL:
+   case MIR_VEC_SRA:
+      irgen_vector_shift(g, n, op);
+      return;
+   default:
+      break;
    }
 
    jit_value_t mask = irgen_vector_mask(size);
@@ -4517,23 +4576,6 @@ static void irgen_op_binary(jit_irgen_t *g, mir_value_t n)
          j_cmp(g, JIT_CC_NE, has_diff, jit_value_from_int64(0));
          j_csel(g, xbits, jit_value_from_int64(0), has_unknown);
       }
-      break;
-   case MIR_VEC_SLL:
-      j_shl(g, abits, aleft, aright);
-      j_and(g, abits, abits, mask);
-      xbits = irgen_arith_xbits(g, bleft, bright, mask);
-      break;
-   case MIR_VEC_SRL:
-      j_shr(g, abits, aleft, aright);
-      j_and(g, abits, abits, mask);
-      xbits = irgen_arith_xbits(g, bleft, bright, mask);
-      break;
-   case MIR_VEC_SRA:
-      assert(issigned);
-      aleft = irgen_sign_extend(g, aleft, size);
-      j_asr(g, abits, aleft, aright);
-      j_and(g, abits, abits, mask);
-      xbits = irgen_arith_xbits(g, bleft, bright, mask);
       break;
    default:
       should_not_reach_here();
