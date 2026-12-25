@@ -1775,17 +1775,16 @@ static void cgen_op_asr(llvm_obj_t *obj, cgen_block_t *cgb, jit_ir_t *ir)
    LLVMValueRef arg1 = cgen_get_value(obj, cgb, ir->arg1);
    LLVMValueRef arg2 = cgen_get_value(obj, cgb, ir->arg2);
 
-   LLVMValueRef shift = LLVMBuildAShr(obj->builder, arg1, arg2,
-                                      cgen_reg_name(ir->result));
-
-   if (ir->arg2.kind == JIT_VALUE_INT64 && (uint64_t)ir->arg2.int64 < 64)
-      cgb->outregs[ir->result] = shift;
-   else {
+   if (ir->arg2.kind != JIT_VALUE_INT64 || (uint64_t)ir->arg2.int64 >= 64) {
+      // Every bit is a copy of the sign bit if the shift is out of range
       LLVMValueRef inrange = LLVMBuildICmp(obj->builder, LLVMIntULT, arg2,
                                            llvm_int64(obj, 64), "");
-      cgb->outregs[ir->result] = LLVMBuildSelect(obj->builder, inrange, shift,
-                                                 llvm_int64(obj, 0), "");
+      arg2 = LLVMBuildSelect(obj->builder, inrange, arg2,
+                             llvm_int64(obj, 63), "");
    }
+
+   cgb->outregs[ir->result] = LLVMBuildAShr(obj->builder, arg1, arg2,
+                                            cgen_reg_name(ir->result));
 }
 
 static void cgen_op_fadd(llvm_obj_t *obj, cgen_block_t *cgb, jit_ir_t *ir)

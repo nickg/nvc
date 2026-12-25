@@ -1470,22 +1470,34 @@ void vec4_exp(int size, uint64_t *a1, uint64_t *b1, const uint64_t *a2,
 void vec4_shl(int size, uint64_t *a1, uint64_t *b1, const uint64_t *a2,
               const uint64_t *b2)
 {
-   vec2_shl(size, a1, size, a2);
-   vec2_shl(size, b1, size, b2);
+   if (vec2_is_zero(size, b2)) {
+      vec2_shl(size, a1, size, a2);
+      vec2_shl(size, b1, size, a2);
+   }
+   else
+      vec4_make_undef(size, a1, b1);
 }
 
 void vec4_shr(int size, uint64_t *a1, uint64_t *b1, const uint64_t *a2,
               const uint64_t *b2)
 {
-   vec2_shr(size, a1, size, a2);
-   vec2_shr(size, b1, size, b2);
+   if (vec2_is_zero(size, b2)) {
+      vec2_shr(size, a1, size, a2);
+      vec2_shr(size, b1, size, a2);
+   }
+   else
+      vec4_make_undef(size, a1, b1);
 }
 
 void vec4_asr(int size, uint64_t *a1, uint64_t *b1, const uint64_t *a2,
               const uint64_t *b2)
 {
-   if (vec4_arith_defined(size, a1, b1, a2, b2))
+   if (vec2_is_zero(size, b2)) {
       vec2_asr(size, a1, size, a2);
+      vec2_asr(size, b1, size, a2);
+   }
+   else
+      vec4_make_undef(size, a1, b1);
 }
 
 void vec4_inv(int size, uint64_t *a, uint64_t *b)

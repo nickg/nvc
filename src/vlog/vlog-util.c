@@ -17,6 +17,8 @@
 
 #include "util.h"
 #include "ident.h"
+#include "vpi/vpi-model.h"
+#include "vpi/vpi_user.h"
 #include "vlog/vlog-node.h"
 #include "vlog/vlog-number.h"
 #include "vlog/vlog-util.h"
@@ -361,20 +363,44 @@ bool vlog_is_signed(vlog_node_t v)
    case V_PORT_DECL:
    case V_TF_PORT_DECL:
    case V_FUNC_DECL:
+   case V_PARAM_DECL:
    case V_LOCALPARAM:
    case V_LOCAL_DECL:
    case V_GENVAR_DECL:
+   case V_TYPE_DECL:
+   case V_ENUM_DECL:
+   case V_ENUM_NAME:
       return vlog_is_signed(vlog_type(v));
    case V_REF:
    case V_MEMBER_REF:
+   case V_HIER_REF:
+   case V_USER_FCALL:
       return vlog_has_ref(v) && vlog_is_signed(vlog_ref(v));
    case V_BIT_SELECT:
    case V_PART_SELECT:
       return false;
    case V_UNARY:
-      return vlog_is_signed(vlog_value(v));
+      switch (vlog_subkind(v)) {
+      case V_UNARY_BITNEG:
+      case V_UNARY_IDENTITY:
+      case V_UNARY_NEG:
+         return vlog_is_signed(vlog_value(v));
+      default:
+         return false;   // Result is one bit unsigned
+      }
    case V_BINARY:
       switch (vlog_subkind(v)) {
+      case V_BINARY_LOG_OR:
+      case V_BINARY_LOG_AND:
+      case V_BINARY_LT:
+      case V_BINARY_LEQ:
+      case V_BINARY_GT:
+      case V_BINARY_GEQ:
+      case V_BINARY_LOG_EQ:
+      case V_BINARY_LOG_NEQ:
+      case V_BINARY_CASE_EQ:
+      case V_BINARY_CASE_NEQ:
+         return false;   // Result is one bit unsigned
       case V_BINARY_SHIFT_LL:
       case V_BINARY_SHIFT_RL:
       case V_BINARY_SHIFT_LA:
@@ -388,12 +414,18 @@ bool vlog_is_signed(vlog_node_t v)
       return vlog_is_signed(vlog_left(v)) && vlog_is_signed(vlog_right(v));
    case V_SYS_FCALL:
       switch (vlog_subkind(v)) {
-      case V_SYSTF_SIGNED:   return true;
-      case V_SYSTF_UNSIGNED: return false;
-      default:               return false;
+      case V_SYSTF_SIGNED:    return true;
+      case V_SYSTF_UNSIGNED:  return false;
+      default:
+         // Integer and real functions are signed but time is not
+         return vpi_func_type(vlog_ident(v)) != vpiTimeFunc;
       }
    case V_MIN_TYP_MAX:
+   case V_CAST:
       return vlog_is_signed(vlog_value(v));
+   case V_STRUCT_DECL:
+   case V_UNION_DECL:
+      return !!(vlog_flags(v) & VLOG_F_SIGNED);
    case V_DATA_TYPE:
       switch (vlog_subkind(v)) {
       case DT_REAL:
