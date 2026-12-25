@@ -1150,6 +1150,7 @@ void intern_strings(void)
       [W_DLR_RTOI]        = "$rtoi",
       [W_DLR_CEIL]        = "$ceil",
       [W_DLR_FLOOR]       = "$floor",
+      [W_DLR_ISUNKNOWN]   = "$isunknown",
       [W_COUNTERS]        = "#counters",
       [W_VITAL_LEVEL0]    = "VITAL_LEVEL0",
       [W_VITAL_LEVEL1]    = "VITAL_LEVEL1",
