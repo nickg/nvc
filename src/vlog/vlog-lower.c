@@ -1716,6 +1716,36 @@ static mir_value_t vlog_lower_pattern_expr(vlog_gen_t *g, vlog_node_t v,
    return vlog_widen_vector(g, result, context);
 }
 
+static mir_value_t vlog_lower_inc_dec(vlog_gen_t *g, vlog_node_t v)
+{
+   vlog_node_t target = vlog_target(v);
+   const bool minus = vlog_subkind(v) == V_INCDEC_MINUS;
+
+   mir_value_t prev = vlog_lower_rvalue(g, target), next;
+   mir_type_t type = mir_get_type(g->mu, prev);
+
+   if (mir_is(g->mu, prev, MIR_TYPE_REAL)) {
+      mir_value_t one = mir_const_real(g->mu, type, 1.0);
+      if (minus)
+         next = mir_build_sub(g->mu, type, prev, one);
+      else
+         next = mir_build_add(g->mu, type, prev, one);
+   }
+   else {
+      mir_type_t t_bit = mir_vec2_type(g->mu, 1, false);
+      mir_value_t bit = mir_const_vec(g->mu, t_bit, 1, 0);
+      mir_value_t one = mir_build_cast(g->mu, type, bit);
+      mir_vec_op_t op = minus ? MIR_VEC_SUB : MIR_VEC_ADD;
+      next = mir_build_binary(g->mu, op, type, prev, one);
+   }
+
+   vlog_assign_variable(g, target, next, NULL);
+
+   // The value of a postfix expression is that before the operation, see
+   // 1800-2023 section 11.4.2
+   return vlog_kind(v) == V_POSTFIX ? prev : next;
+}
+
 static mir_value_t vlog_lower_with_context(vlog_gen_t *g, vlog_node_t v,
                                            mir_type_t context)
 {
@@ -1858,33 +1888,8 @@ static mir_value_t vlog_lower_with_context(vlog_gen_t *g, vlog_node_t v,
          return vlog_widen_vector(g, result, context);
       }
    case V_PREFIX:
-      {
-         vlog_node_t target = vlog_target(v);
-
-         mir_value_t prev = vlog_lower_rvalue(g, target);
-         mir_type_t type = mir_get_type(g->mu, prev);
-         mir_value_t one = mir_const_vec(g->mu, type, 1, 0);
-         mir_value_t inc =
-            mir_build_binary(g->mu, MIR_VEC_ADD, type, prev, one);
-
-         vlog_assign_variable(g, target, inc, NULL);
-
-         return inc;
-      }
    case V_POSTFIX:
-      {
-         vlog_node_t target = vlog_target(v);
-
-         mir_value_t prev = vlog_lower_rvalue(g, target);
-         mir_type_t type = mir_get_type(g->mu, prev);
-         mir_value_t one = mir_const_vec(g->mu, type, 1, 0);
-         mir_value_t inc =
-            mir_build_binary(g->mu, MIR_VEC_ADD, type, prev, one);
-
-         vlog_assign_variable(g, target, inc, NULL);
-
-         return inc;
-      }
+      return vlog_lower_inc_dec(g, v);
    case V_COND_EXPR:
       {
          // See 1800-2023 section 11.4.11 for semantics
@@ -2200,6 +2205,24 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
          else {
             vlog_select_t lvalue = vlog_lower_select(g, vlog_value(v));
 
+            // Edges are detected only on the least significant bit of
+            // the expression, see 1800-2023 section 9.4.2
+            mir_type_t t_offset = mir_offset_type(g->mu);
+            mir_value_t zero = mir_const(g->mu, t_offset, 0);
+            mir_value_t in_range =
+               mir_build_cmp(g->mu, MIR_CMP_NEQ, lvalue.count, zero);
+
+            int64_t range_const;
+            if (mir_get_const(g->mu, in_range, &range_const) && !range_const)
+               return MIR_NULL_VALUE;
+
+            mir_value_t lsb =
+               mir_build_add(g->mu, t_offset, lvalue.dst_offset,
+                             mir_const(g->mu, t_offset, lvalue.size - 1));
+            mir_value_t offset =
+               mir_build_select(g->mu, t_offset, in_range, lsb, zero);
+            mir_value_t nets = mir_build_array_ref(g->mu, lvalue.obj, offset);
+
             ident_t func;
             switch (kind) {
             case V_EVENT_POSEDGE:
@@ -2218,7 +2241,7 @@ static mir_value_t vlog_lower_trigger(vlog_gen_t *g, vlog_node_t v)
 
             mir_type_t t_context = mir_context_type(g->mu, func);
             mir_value_t context = mir_build_null(g->mu, t_context);
-            mir_value_t args[] = { context, lvalue.obj };
+            mir_value_t args[] = { context, nets };
             return mir_build_function_trigger(g->mu, func, args, 2);
          }
       }
