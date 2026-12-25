@@ -774,7 +774,8 @@ void mir_build_tcheck(mir_unit_t *mu, mir_value_t stamp, mir_value_t limit,
                       mir_value_t locus);
 
 // Miscellaneous
-mir_value_t mir_build_instance_name(mir_unit_t *mu, mir_value_t kind);
+mir_value_t mir_build_instance_name(mir_unit_t *mu, mir_value_t kind,
+                                    mir_value_t hops);
 void mir_build_enter_state(mir_unit_t *mu, mir_value_t state,
                            mir_value_t strong);
 mir_value_t mir_build_closure(mir_unit_t *mu, ident_t func, mir_type_t rtype,

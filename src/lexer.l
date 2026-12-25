@@ -1108,7 +1108,7 @@ static int parse_ex_id(char *str)
    TOKEN(tID);
 }
 
-static void strip_underscores(char *s)
+static void strip_underscores(char *s, int base)
 {
    bool error = false;
    char *p;
@@ -1119,6 +1119,17 @@ static void strip_underscores(char *s)
          error_at(&yylloc, "a literal may not end with an underscore or "
                   "contain multiple consecutive underscores");
          error = true;
+      }
+      else if (!error) {
+         const bool illegal_digit =
+            (base == 10 && !isdigit_iso88591(s[1]))
+            || (base == 16 && !isxdigit((unsigned char)s[1]));
+
+         if (illegal_digit) {
+            error_at(&yylloc, "an underscore in a literal must be followed by "
+                     "a digit");
+            error = true;
+         }
       }
    }
    *p = '\0';
@@ -1131,7 +1142,7 @@ static int parse_decimal_literal(const char *str)
 
    int tok = tERROR;
    char *tmp LOCAL = xstrdup(str);
-   strip_underscores(tmp);
+   strip_underscores(tmp, 10);
 
    char *dot = strpbrk(tmp, ".");
 
@@ -1178,7 +1189,7 @@ static int parse_based_literal(const char *str)
 
    int tok = tERROR;
    char *tmp LOCAL = xstrdup(str);
-   strip_underscores(tmp);
+   strip_underscores(tmp, 16);
 
    char *dot  = strpbrk(tmp, ".");
    char *sign = strpbrk(tmp, "-");
@@ -1275,7 +1286,7 @@ static int parse_verilog_real(const char *str)
    // unsigned_number [ . unsigned_number ] exp [ sign ] unsigned_number
 
    char *tmp LOCAL = xstrdup(str);
-   strip_underscores(tmp);
+   strip_underscores(tmp, 0);
 
    yylval.real = strtod(tmp, NULL);
    return tREAL;
@@ -1373,9 +1384,9 @@ static void cstring_append(const char *text)
                if (ch >= '0' && ch <= '9')
                   num = num * 16 + (ch - '0');
                else if (ch >= 'a' && ch <= 'f')
-                  num = num * 16 + (ch - 'a');
+                  num = num * 16 + 10 + (ch - 'a');
                else if (ch >= 'A' && ch <= 'F')
-                  num = num * 16 + (ch - 'A');
+                  num = num * 16 + 10 + (ch - 'A');
                else
                   break;
             }

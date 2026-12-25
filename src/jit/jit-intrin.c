@@ -2096,6 +2096,66 @@ static void ieee_math_cos(jit_func_t *func, jit_anchor_t *anchor,
    args[0].real = cos(args[1].real);
 }
 
+static void ieee_math_tan(jit_func_t *func, jit_anchor_t *anchor,
+                          jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = tan(args[1].real);
+}
+
+static void ieee_math_asin(jit_func_t *func, jit_anchor_t *anchor,
+                           jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = asin(args[1].real);
+}
+
+static void ieee_math_acos(jit_func_t *func, jit_anchor_t *anchor,
+                           jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = acos(args[1].real);
+}
+
+static void ieee_math_atan(jit_func_t *func, jit_anchor_t *anchor,
+                           jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = atan(args[1].real);
+}
+
+static void ieee_math_atan2(jit_func_t *func, jit_anchor_t *anchor,
+                            jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = atan2(args[1].real, args[2].real);
+}
+
+static void ieee_math_sinh(jit_func_t *func, jit_anchor_t *anchor,
+                           jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = sinh(args[1].real);
+}
+
+static void ieee_math_tanh(jit_func_t *func, jit_anchor_t *anchor,
+                           jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = tanh(args[1].real);
+}
+
+static void ieee_math_asinh(jit_func_t *func, jit_anchor_t *anchor,
+                            jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = asinh(args[1].real);
+}
+
+static void ieee_math_acosh(jit_func_t *func, jit_anchor_t *anchor,
+                            jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = acosh(args[1].real);
+}
+
+static void ieee_math_atanh(jit_func_t *func, jit_anchor_t *anchor,
+                            jit_scalar_t *args, tlab_t *tlab)
+{
+   args[0].real = atanh(args[1].real);
+}
+
 static void ieee_math_log(jit_func_t *func, jit_anchor_t *anchor,
                           jit_scalar_t *args, tlab_t *tlab)
 {
@@ -2130,6 +2190,19 @@ static void ieee_math_floor(jit_func_t *func, jit_anchor_t *anchor,
                             jit_scalar_t *args, tlab_t *tlab)
 {
    args[0].real = floor(args[1].real);
+}
+
+static void ieee_math_sqrt(jit_func_t *func, jit_anchor_t *anchor,
+                           jit_scalar_t *args, tlab_t *tlab)
+{
+   if (unlikely(args[1].real < 0.0)) {
+      __ieee_msg(func, anchor, SEVERITY_ERROR, "X < 0.0 in SQRT(X)");
+      args[0].real = 0.0;
+   }
+   else if (args[1].real == 0.0)
+      args[0].real = 0.0;
+   else
+      args[0].real = sqrt(args[1].real);
 }
 
 static void ieee_math_pow_real(jit_func_t *func, jit_anchor_t *anchor,
@@ -2237,8 +2310,8 @@ static jit_intrinsic_t intrinsic_list[] = {
    { SL "TO_X01(Y)Y", std_to_x01 },
    { NS "TO_01(" U "L)" U, ieee_to_01 },
    { NS "TO_01(" UU "U)" UU, ieee_to_01 },
-   { NS "TO_01(" S "L)" U, ieee_to_01 },
-   { NS "TO_01(" US "U)" UU, ieee_to_01 },
+   { NS "TO_01(" S "L)" S, ieee_to_01 },
+   { NS "TO_01(" US "U)" US, ieee_to_01 },
    { NS "RESIZE(" U "N)" U, ieee_resize_unsigned },
    { NS "RESIZE(" UU "N)" UU, ieee_resize_unsigned },
    { NS "RESIZE(" S "N)" S, ieee_resize_signed },
@@ -2299,12 +2372,23 @@ static jit_intrinsic_t intrinsic_list[] = {
    { ST "\"=\"(SS)B$predef", byte_vector_equal },
    { MR "SIN(R)R", ieee_math_sin },
    { MR "COS(R)R", ieee_math_cos },
+   { MR "TAN(R)R", ieee_math_tan },
+   { MR "ARCSIN(R)R", ieee_math_asin },
+   { MR "ARCCOS(R)R", ieee_math_acos },
+   { MR "ARCTAN(R)R", ieee_math_atan },
+   { MR "ARCTAN(RR)R", ieee_math_atan2 },
+   { MR "SINH(R)R", ieee_math_sinh },
+   { MR "TANH(R)R", ieee_math_tanh },
+   { MR "ARCSINH(R)R", ieee_math_asinh },
+   { MR "ARCCOSH(R)R", ieee_math_acosh },
+   { MR "ARCTANH(R)R", ieee_math_atanh },
    { MR "LOG(R)R", ieee_math_log },
    { MR "LOG2(R)R", ieee_math_log2 },
    { MR "LOG10(R)R", ieee_math_log10 },
    { MR "ROUND(R)R", ieee_math_round },
    { MR "TRUNC(R)R", ieee_math_trunc },
    { MR "FLOOR(R)R", ieee_math_floor },
+   { MR "SQRT(R)R", ieee_math_sqrt },
    { MR "\"**\"(RR)R", ieee_math_pow_real },
    { MR "\"**\"(IR)R", ieee_math_pow_integer },
    { MR "EXP(R)R", ieee_math_exp },
@@ -2339,10 +2423,8 @@ static jit_intrinsic_t intrinsic_list[] = {
    { SS "\"*\"(VV)V", synopsys_mul_signed },
    { SS "\"*\"(YY)Y", synopsys_mul_signed },
    { SA "\"=\"(" AU AU ")B", synopsys_eql_unsigned },
-   { SA "\"=\"(" AU AU ")B", synopsys_eql_unsigned },
    { SU "\"=\"(VV)B", synopsys_eql_unsigned },
    { SU "\"=\"(YY)B", synopsys_eql_unsigned },
-   { SA "\"=\"(" AS AS ")B", synopsys_eql_signed },
    { SA "\"=\"(" AS AS ")B", synopsys_eql_signed },
    { SS "\"=\"(VV)B", synopsys_eql_signed },
    { SS "\"=\"(YY)B", synopsys_eql_signed },

@@ -290,6 +290,8 @@ typedef enum {
    W_DLR_FLOOR,
    W_DLR_ISUNKNOWN,
    W_COUNTERS,
+   W_VITAL_LEVEL0,
+   W_VITAL_LEVEL1,
 
    NUM_WELL_KNOWN
 } well_known_t;

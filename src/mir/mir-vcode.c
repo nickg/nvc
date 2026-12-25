@@ -1232,7 +1232,8 @@ static void import_protected_init(mir_unit_t *mu, mir_import_t *imp, int op)
 static void import_instance_name(mir_unit_t *mu, mir_import_t *imp, int op)
 {
    mir_value_t kind = imp->map[vcode_get_arg(op, 0)];
-   imp->map[vcode_get_result(op)] = mir_build_instance_name(mu, kind);
+   mir_value_t hops = imp->map[vcode_get_arg(op, 1)];
+   imp->map[vcode_get_result(op)] = mir_build_instance_name(mu, kind, hops);
 }
 
 static void import_last_event(mir_unit_t *mu, mir_import_t *imp, int op)

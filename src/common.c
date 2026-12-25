@@ -1149,9 +1149,11 @@ void intern_strings(void)
       [W_DLR_BITS]        = "$bits",
       [W_DLR_RTOI]        = "$rtoi",
       [W_DLR_CEIL]        = "$ceil",
-      [W_DLR_FLOOR]        = "$floor",
+      [W_DLR_FLOOR]       = "$floor",
       [W_DLR_ISUNKNOWN]   = "$isunknown",
       [W_COUNTERS]        = "#counters",
+      [W_VITAL_LEVEL0]    = "VITAL_LEVEL0",
+      [W_VITAL_LEVEL1]    = "VITAL_LEVEL1",
 
       [W_IEEE_LOGIC_VECTOR]      = "IEEE.STD_LOGIC_1164.STD_LOGIC_VECTOR",
       [W_IEEE_ULOGIC_VECTOR]     = "IEEE.STD_LOGIC_1164.STD_ULOGIC_VECTOR",
