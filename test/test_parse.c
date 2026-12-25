@@ -880,6 +880,8 @@ START_TEST(test_literal)
         "consecutive underscores" },
       { 40, "a literal may not end with an underscore or contain multiple "
         "consecutive underscores" },
+      { 41, "an underscore in a literal must be followed by a digit" },
+      { 42, "an underscore in a literal must be followed by a digit" },
       { -1, NULL }
    };
    expect_errors(expect);
@@ -3078,6 +3080,8 @@ START_TEST(test_empty)
    input_from_file(TESTDIR "/parse/empty.vhd");
 
    fail_unless(parse() == NULL);
+
+   fail_if_errors();
 }
 END_TEST
 
@@ -6915,8 +6919,6 @@ START_TEST(test_visibility12)
 
    parse_and_check(T_PACKAGE, T_ENTITY, T_ENTITY, T_ARCH, T_ENTITY, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -6966,8 +6968,6 @@ START_TEST(test_issue977)
 
    parse_and_check(T_ENTITY, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -6980,8 +6980,6 @@ START_TEST(test_issue991)
    input_from_file(TESTDIR "/parse/issue991.vhd");
 
    parse_and_check(T_PACKAGE, T_ENTITY, T_ARCH);
-
-   fail_unless(parse() == NULL);
 
    fail_if_errors();
 }
@@ -7007,8 +7005,6 @@ START_TEST(test_issue1038)
    parse_and_check(T_PACKAGE, T_PACK_BODY, T_PACKAGE, T_ENTITY, T_ARCH,
                    T_PACKAGE, T_PACK_BODY, T_PACKAGE);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7018,8 +7014,6 @@ START_TEST(test_issue1055)
    input_from_file(TESTDIR "/parse/issue1055.vhd");
 
    parse_and_check(T_PACKAGE, T_PACKAGE);
-
-   fail_unless(parse() == NULL);
 
    fail_if_errors();
 }
@@ -7039,8 +7033,6 @@ START_TEST(test_hang)
    expect_errors(expect);
 
    parse_and_check(T_ENTITY, T_ARCH, T_PACKAGE);
-
-   fail_unless(parse() == NULL);
 
    check_expected_errors();
 }
@@ -7064,8 +7056,6 @@ START_TEST(test_protected3)
 
    parse_and_check(T_PACKAGE, T_PACKAGE);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7084,8 +7074,6 @@ START_TEST(test_pkgindecl)
    expect_errors(expect);
 
    parse_and_check(T_ENTITY, T_ARCH);
-
-   fail_unless(parse() == NULL);
 
    check_expected_errors();
 }
@@ -7106,8 +7094,6 @@ START_TEST(test_issue1090)
 
    parse_and_check(T_PACKAGE, T_PACKAGE, T_ENTITY);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7127,8 +7113,6 @@ START_TEST(test_issue1091)
 
    parse_and_check(T_ENTITY, T_ARCH, T_PACKAGE, T_PACK_BODY);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7146,8 +7130,6 @@ START_TEST(test_issue1091b)
 
    parse_and_check(T_PACKAGE, T_PACK_BODY);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7164,8 +7146,6 @@ START_TEST(test_issue1096)
    expect_errors(expect);
 
    parse_and_check(T_ENTITY, T_ENTITY, T_ARCH, T_CONFIGURATION);
-
-   fail_unless(parse() == NULL);
 
    check_expected_errors();
 }
@@ -7185,8 +7165,6 @@ START_TEST(test_alias5)
 
    parse_and_check(T_PACKAGE, T_PACKAGE);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7205,8 +7183,6 @@ START_TEST(test_gensub)
    expect_errors(expect);
 
    parse_and_check(T_PACKAGE, T_PACKAGE, T_PACK_BODY);
-
-   fail_unless(parse() == NULL);
 
    check_expected_errors();
 }
@@ -7233,8 +7209,6 @@ START_TEST(test_aggregate2)
 
    parse_and_check(T_PACKAGE, T_PACKAGE, T_PACKAGE);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7246,8 +7220,6 @@ START_TEST(test_issue1124)
    input_from_file(TESTDIR "/parse/issue1124.vhd");
 
    parse_and_check(T_ENTITY, T_ARCH);
-
-   fail_unless(parse() == NULL);
 
    fail_if_errors();
 }
@@ -7261,8 +7233,6 @@ START_TEST(test_issue1129)
 
    parse_and_check(T_ENTITY, T_ARCH, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    fail_if_errors();
 }
 END_TEST
@@ -7274,8 +7244,6 @@ START_TEST(test_issue1138)
    input_from_file(TESTDIR "/parse/issue1138.vhd");
 
    parse_and_check(T_ENTITY, T_ARCH);
-
-   fail_unless(parse() == NULL);
 
    fail_if_errors();
 }
@@ -7293,8 +7261,6 @@ START_TEST(test_issue1152)
 
    parse_and_check(T_PACKAGE, T_PACKAGE, T_PACKAGE, T_ENTITY, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7307,8 +7273,6 @@ START_TEST(test_issue1174)
 
    parse_and_check(T_PACKAGE, T_ENTITY, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    fail_if_errors();
 }
 END_TEST
@@ -7318,8 +7282,6 @@ START_TEST(test_vests6)
    input_from_file(TESTDIR "/parse/vests6.vhd");
 
    parse_and_check(T_ENTITY, T_ARCH, T_CONFIGURATION);
-
-   fail_unless(parse() == NULL);
 
    fail_if_errors();
 }
@@ -7332,8 +7294,6 @@ START_TEST(test_issue1188)
    input_from_file(TESTDIR "/parse/issue1188.vhd");
 
    parse_and_check(T_PACKAGE, T_PACK_BODY);
-
-   fail_unless(parse() == NULL);
 
    fail_if_errors();
 }
@@ -7357,8 +7317,6 @@ START_TEST(test_issue1202)
 
    parse_and_check(T_PACKAGE, T_ENTITY);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7378,8 +7336,6 @@ START_TEST(test_issue1249)
 
    parse_and_check(T_ENTITY, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7391,8 +7347,6 @@ START_TEST(test_issue1271)
    input_from_file(TESTDIR "/parse/issue1271.vhd");
 
    parse_and_check(T_PACKAGE, T_ENTITY, T_ARCH);
-
-   fail_unless(parse() == NULL);
 
    fail_if_errors();
 }
@@ -7411,8 +7365,6 @@ START_TEST(test_protect1)
    expect_errors(expect);
 
    parse_and_check();
-
-   fail_unless(parse() == NULL);
 
    check_expected_errors();
 }
@@ -7577,6 +7529,8 @@ START_TEST(test_issue1446)
    ck_assert_int_eq(tok2, tBITSTRING);
    ck_assert_int_eq(strlen(yylval.str), bufsz);
    free(yylval.str);
+
+   fail_if_errors();
 }
 END_TEST
 
@@ -7780,8 +7734,6 @@ START_TEST(test_visibility13)
 
    parse_and_check(T_ENTITY, T_ARCH);
 
-   fail_unless(parse() == NULL);
-
    check_expected_errors();
 }
 END_TEST
@@ -7819,6 +7771,33 @@ START_TEST(test_issue1718)
    expect_errors(expect);
 
    parse_and_check(T_PACKAGE);
+
+   check_expected_errors();
+}
+END_TEST
+
+START_TEST(test_names10)
+{
+   input_from_file(TESTDIR "/parse/names10.vhd");
+
+   parse_and_check(T_ENTITY, T_ARCH);
+
+   fail_if_errors();
+}
+END_TEST
+
+START_TEST(test_universal)
+{
+   input_from_file(TESTDIR "/parse/universal.vhd");
+
+   const error_t expect[] = {
+      {  5, "no visible declaration for UNIVERSAL_INTEGER" },
+      {  6, "no visible declaration for UNIVERSAL_REAL" },
+      { -1, NULL }
+   };
+   expect_errors(expect);
+
+   parse_and_check(T_ENTITY, T_ARCH);
 
    check_expected_errors();
 }
@@ -8036,6 +8015,8 @@ Suite *get_parse_tests(void)
    tcase_add_test(tc_core, test_visibility13);
    tcase_add_test(tc_core, test_issue1692);
    tcase_add_test(tc_core, test_issue1718);
+   tcase_add_test(tc_core, test_names10);
+   tcase_add_test(tc_core, test_universal);
    suite_add_tcase(s, tc_core);
 
    return s;

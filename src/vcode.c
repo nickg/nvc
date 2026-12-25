@@ -2420,7 +2420,8 @@ void vcode_dump_with_mark(int mark_op, vcode_dump_fn_t callback, void *arg)
                col += vcode_dump_reg(op->result);
                col += nvc_printf(" := %s ", vcode_op_string(op->kind));
                col += vcode_dump_reg(op->args.items[0]);
-               col += nvc_printf(" scope $magenta$%s$$ ", istr(op->ident));
+               if (op->ident != NULL)
+                  col += nvc_printf(" scope $magenta$%pi$$ ", op->ident);
                for (int i = 1; i < op->args.count; i++) {
                   if (i > 1) col += printf(", ");
                   col += vcode_dump_reg(op->args.items[i]);
@@ -6208,13 +6209,16 @@ void emit_bind_foreign(vcode_reg_t spec, vcode_reg_t length, vcode_reg_t locus,
                 "region only valid with locus");
 }
 
-vcode_reg_t emit_instance_name(vcode_reg_t kind)
+vcode_reg_t emit_instance_name(vcode_reg_t kind, vcode_reg_t hops)
 {
    op_t *op = vcode_add_op(VCODE_OP_INSTANCE_NAME);
    vcode_add_arg(op, kind);
+   vcode_add_arg(op, hops);
 
    VCODE_ASSERT(vcode_reg_kind(kind) == VCODE_TYPE_OFFSET,
                 "kind argument to instance name must be offset");
+   VCODE_ASSERT(vcode_reg_kind(hops) == VCODE_TYPE_OFFSET,
+                "hops argument to instance name must be offset");
 
    vcode_type_t type = vtype_uarray(1, vtype_char());
    return (op->result = vcode_add_reg(type, VCODE_INVALID_STAMP));

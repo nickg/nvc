@@ -181,7 +181,7 @@ package body text_util is
     begin
         for i in 1 to length loop
             char := ss(i);
-            if isspace(char) then
+            if isspace(char) and upcase then
                 next;
             elsif char = ''' then
                 upcase := not upcase;

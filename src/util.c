@@ -320,7 +320,8 @@ void print_centred(const char *text)
 
 void fatal_exit(int status)
 {
-   async_barrier();
+   if (!thread_attached() || thread_id() == 0)
+      async_barrier();
 
    if (atomic_load(&crashing) != SIG_ATOMIC_MAX)
       _exit(status);   // Exit during crash
@@ -985,6 +986,13 @@ bool isdigit_iso88591(unsigned char ch)
    return ch >= '0' && ch <= '9';
 }
 
+bool isxdigit_iso88591(unsigned char ch)
+{
+   return (ch >= '0' && ch <= '9')
+      || (ch >= 'a' && ch <= 'f')
+      || (ch >= 'A' && ch <= 'F');
+}
+
 bool isupper_iso88591(unsigned char ch)
 {
    return (ch >= 'A' && ch <= 'Z')
@@ -1025,8 +1033,8 @@ int ilog2(int64_t n)
       return 0;
    else {
       int r = 0;
-      int64_t c = 1;
-      while (c < n) {
+      uint64_t c = 1;
+      while (c < (uint64_t)n) {
          r += 1;
          c <<= 1;
       }
@@ -1816,65 +1824,6 @@ void open_pipe(int *rfd, int *wfd)
 
    *rfd = fds[0];
    *wfd = fds[1];
-}
-
-#if defined _WIN32 || defined __CYGWIN__
-static struct {
-   char illegal;
-   const char *rep;
-} symbol_replacements[] = {
-   { '(', "_lp_"   },
-   { ')', "_rp_"   },
-   { '"', "_q_"    },
-   { '[', "_ls_"   },
-   { ']', "_rs_"   },
-   { '*', "_mult_" },
-   { '+', "_plus_" },
-   { '=', "_eq_"   },
-   { '\\', "_bs_"  },
-};
-
-static text_buf_t *safe_symbol_win32(const char *text)
-{
-   text_buf_t *tb = tb_new();
-
-   for (const char *p = text; *p != '\0'; p++) {
-      bool replaced = false;
-      for (size_t j = 0; j < ARRAY_LEN(symbol_replacements); j++) {
-         if (*p == symbol_replacements[j].illegal) {
-            tb_cat(tb, symbol_replacements[j].rep);
-            replaced = true;
-            break;
-         }
-      }
-
-      if (!replaced)
-         tb_append(tb, *p);
-   }
-
-   return tb;
-}
-
-#endif
-
-text_buf_t *safe_symbol(ident_t id)
-{
-   // Return a string that is safe to use as a symbol name on this platform
-
-   text_buf_t *tb = tb_new();
-   tb_istr(tb, id);
-
-#if defined _WIN32 || defined __CYGWIN__
-   if (strpbrk(tb_get(tb), "()\"[]*+=\\") == NULL)
-      return tb;
-   else {
-      text_buf_t *new = safe_symbol_win32(tb_get(tb));
-      tb_free(tb);
-      return new;
-   }
-#else
-   return tb;
-#endif
 }
 
 void __cleanup_array(void *ptr)
