@@ -1367,6 +1367,7 @@ ivtest44        verilog
 ivtest45        verilog
 gate1           verilog
 vdefparam1      verilog
+vhierparam1     verilog
 real11          verilog
 select22        verilog
 file16          verilog

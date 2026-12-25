@@ -3203,7 +3203,14 @@ static vlog_node_t elab_rewrite_hier_ref_cb(vlog_node_t v, void *arg)
          vlog_set_ref(v, vd);
          return v;
       case V_LOCALPARAM:
-         return vlog_value(vd);   // Parameter value of that instance
+         {
+            // Parameter value of that instance with its declared type
+            vlog_node_t ref = vlog_new(V_REF);
+            vlog_set_loc(ref, vlog_loc(v));
+            vlog_set_ident(ref, id);
+            vlog_set_ref(ref, vd);
+            return ref;
+         }
       case V_PORT_MAP:
          continue;
       default:
