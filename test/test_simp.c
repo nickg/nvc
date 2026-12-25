@@ -2023,6 +2023,34 @@ START_TEST(test_issue1599)
 }
 END_TEST
 
+START_TEST(test_attrfold)
+{
+   input_from_file(TESTDIR "/simp/attrfold.vhd");
+
+   tree_t p = parse_check_and_simplify(T_PACKAGE);
+
+   tree_t c2 = tree_decl(p, 8);
+   ck_assert_ident_eq(tree_ident(tree_value(c2)), "A");
+
+   tree_t c3 = tree_decl(p, 9);
+   ck_assert_ident_eq(tree_ident(tree_value(c3)), "C");
+
+   tree_t c5 = tree_decl(p, 11);
+   ck_assert_ident_eq(tree_ident(tree_value(c5)), "A");
+
+   tree_t c6 = tree_decl(p, 12);
+   ck_assert_ident_eq(tree_ident(tree_value(c6)), "C");
+
+   tree_t c7 = tree_decl(p, 13);
+   fail_unless(folded_i(tree_value(c7), 42));
+
+   tree_t c8 = tree_decl(p, 14);
+   fail_unless(folded_i(tree_value(c8), -1));
+
+   fail_if_errors();
+}
+END_TEST
+
 Suite *get_simp_tests(void)
 {
    Suite *s = suite_create("simplify");
@@ -2103,6 +2131,7 @@ Suite *get_simp_tests(void)
    tcase_add_test(tc_core, test_issue1438);
    tcase_add_test(tc_core, test_issue1495);
    tcase_add_test(tc_core, test_issue1599);
+   tcase_add_test(tc_core, test_attrfold);
    suite_add_tcase(s, tc_core);
 
    return s;

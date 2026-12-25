@@ -1135,7 +1135,7 @@ static rt_value_t alloc_value(rt_model_t *m, rt_nexus_t *n)
 static void free_value(rt_nexus_t *n, rt_value_t v)
 {
    const size_t valuesz = n->width * n->size;
-   if (valuesz > sizeof(rt_value_t)) {
+   if (valuesz > sizeof(rt_value_t) && v.ext != NULL) {
       *(void **)v.ext = n->free_value;
       n->free_value = v.ext;
    }
@@ -2587,6 +2587,7 @@ static void sched_driver(rt_model_t *m, rt_nexus_t *n, uint64_t after,
       assert(n->n_sources == 1);
 
       waveform_t *w = &d->u.driver.waveforms;
+      d->was_active = (w->when == m->now) && (n->active_delta == m->iteration);
       w->when = m->now;
       assert(w->next == NULL);
 
@@ -2601,7 +2602,6 @@ static void sched_driver(rt_model_t *m, rt_nexus_t *n, uint64_t after,
       }
       else if (!will_observe_active(n, value, w)) {
          m->next_is_delta = true;
-         d->was_active = (n->active_delta == m->iteration);
          n->active_delta = m->iteration + 1;
          return;
       }
@@ -4818,6 +4818,7 @@ void x_put_driver(sig_shared_t *ss, uint32_t offset, int32_t count,
       copy_value_ptr(n, &d->u.driver.waveforms.value, vptr);
 
       d->u.driver.waveforms.when = m->now;
+      n->active_delta = m->iteration;
 
       calculate_driving_value(m, n);
 
@@ -4971,10 +4972,15 @@ void x_add_trigger(void *ptr)
    obj->trigger = ptr;
 }
 
-void x_instance_name(attr_kind_t kind, text_buf_t *tb)
+void x_instance_name(attr_kind_t kind, unsigned hops, text_buf_t *tb)
 {
    rt_model_t *m = get_model();
    rt_scope_t *s = get_active_scope(m);
+
+   for (unsigned i = 0; i < hops; i++) {
+      assert(s->parent != NULL);
+      s = s->parent;
+   }
 
    switch (kind) {
    case ATTR_INSTANCE_NAME:

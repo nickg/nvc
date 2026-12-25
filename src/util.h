@@ -87,12 +87,12 @@
 #define siglongjmp(x, y) longjmp((x), (y))
 #endif
 
-#define is_power_of_2(x) (((x) & (x - 1)) == 0)
+#define is_power_of_2(x) (((x) & ((x) - 1)) == 0)
 
 #define ARRAY_LEN(a) (sizeof(a) / sizeof(a[0]))
 #define ALIGN_UP(p, a) (typeof(p))({                  \
-   assert(is_power_of_2(a));                          \
    const typeof(a) __a = (a);                         \
+   assert(is_power_of_2(__a));                        \
    (((uintptr_t)(p) + (__a) - 1) & ~((__a) - 1)); })
 
 #define MAX(x, y)                               \
@@ -271,6 +271,7 @@ char tolower_iso88591(unsigned char ch);
 bool isprint_iso88591(unsigned char ch);
 bool isspace_iso88591(unsigned char ch);
 bool isdigit_iso88591(unsigned char ch);
+bool isxdigit_iso88591(unsigned char ch);
 bool isupper_iso88591(unsigned char ch);
 bool isalpha_iso88591(unsigned char ch);
 bool isalnum_iso88591(unsigned char ch);
@@ -297,8 +298,6 @@ void *map_jit_pages(size_t align, size_t sz);
 
 void run_program(const char *const *args);
 char *nvc_temp_file(void);
-
-text_buf_t *safe_symbol(ident_t id);
 
 #define LOCAL_TEXT_BUF __attribute__((cleanup(_tb_cleanup))) text_buf_t *
 

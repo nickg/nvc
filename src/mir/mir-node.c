@@ -28,10 +28,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-#define SMALL_CONST_BIAS (1 << (_MIR_ID_BITS - 1))
-#define SMALL_CONST_MIN  (-SMALL_CONST_BIAS)
-#define SMALL_CONST_MAX  (SMALL_CONST_BIAS - 1)
-
 block_data_t *mir_block_data(mir_unit_t *mu, mir_block_t block)
 {
    assert(block.tag == MIR_TAG_BLOCK);
@@ -1135,8 +1131,11 @@ static mir_value_t mir_build_arith(mir_unit_t *mu, mir_op_t op, mir_type_t type,
    mir_value_t result;
    if (mir_is_null(locus))
       result = mir_build_2(mu, op, type, stamp, left, right);
-   else
-      result = mir_build_3(mu, op, type, stamp, left, right, locus);
+   else {
+      // Trapping variants clamp to full type range
+      mir_stamp_t clamped = mir_stamp_clamp(mu, type, stamp);
+      result = mir_build_3(mu, op, type, clamped, left, right, locus);
+   }
 
 #ifdef DEBUG
    switch (mir_get_class(mu, type)) {
@@ -3172,7 +3171,10 @@ mir_value_t mir_build_bind_external(mir_unit_t *mu, mir_value_t locus,
                                     int nargs)
 {
    mir_type_t pointer = mir_get_var_pointer(mu, type);
-   mir_value_t link = mir_add_linkage(mu, scope);
+
+   mir_value_t link = MIR_NULL_VALUE;
+   if (scope != NULL)
+      link = mir_add_linkage(mu, scope);
 
    node_data_t *n = mir_add_node(mu, MIR_OP_BIND_EXTERNAL, pointer, stamp,
                                  nargs + 2);
@@ -3394,14 +3396,17 @@ void mir_build_tcheck(mir_unit_t *mu, mir_value_t stamp,
               "locus argument to report must be a debug locus");
 }
 
-mir_value_t mir_build_instance_name(mir_unit_t *mu, mir_value_t kind)
+mir_value_t mir_build_instance_name(mir_unit_t *mu, mir_value_t kind,
+                                    mir_value_t hops)
 {
    mir_type_t type = mir_string_type(mu);
-   mir_value_t result = mir_build_1(mu, MIR_OP_INSTANCE_NAME, type,
-                                    MIR_NULL_STAMP, kind);
+   mir_value_t result = mir_build_2(mu, MIR_OP_INSTANCE_NAME, type,
+                                    MIR_NULL_STAMP, kind, hops);
 
    MIR_ASSERT(mir_is_offset(mu, kind),
               "kind argument to instance name must be offset");
+   MIR_ASSERT(mir_is_offset(mu, hops),
+              "hops argument to instance name must be offset");
 
    return result;
 }

@@ -497,6 +497,33 @@ static tree_t simp_attr_ref(tree_t t, simp_ctx_t *ctx)
       }
       break;
 
+   case ATTR_SUCC:
+   case ATTR_PRED:
+   case ATTR_LEFTOF:
+   case ATTR_RIGHTOF:
+      {
+         type_t type = tree_type(tree_name(t));
+         if (!type_is_discrete(type) || type_is_generic(type))
+            break;
+
+         tree_t value = tree_value(tree_param(t, 0));
+         int64_t pos, low, high;
+         if (!folded_int(value, &pos)
+             || !folded_bounds(range_of(type, 0), &low, &high))
+            break;
+
+         const bool asc = direction_of(type, 0) == RANGE_TO;
+         const bool up = predef == ATTR_SUCC
+            || (predef == ATTR_RIGHTOF && asc)
+            || (predef == ATTR_LEFTOF && !asc);
+
+         if (pos < low || pos > high || pos == (up ? high : low))
+            break;
+
+         return get_discrete_lit(t, type, up ? pos + 1 : pos - 1);
+      }
+      break;
+
    case ATTR_LENGTH:
    case ATTR_LEFT:
    case ATTR_LOW:
@@ -1644,8 +1671,6 @@ static void simp_generic_map(tree_t t, tree_t unit)
    if (last_pos == ngenmaps && ngenmaps == ngenerics)
       return;
 
-   const tree_kind_t kind = tree_kind(t);
-
    SCOPED_A(tree_t) values = AINIT;
 
    for (int i = last_pos; i < ngenerics; i++) {
@@ -1702,14 +1727,6 @@ static void simp_generic_map(tree_t t, tree_t unit)
                      "yet supported");
             break;
          }
-      }
-
-      if (value == NULL && kind != T_BINDING && tree_has_value(g)) {
-         // If the default value is a non-literal expression we may get
-         // the wrong result during elaboration of a recursive instantiation
-         tree_t def = tree_value(g);
-         if (is_literal(def))
-            value = def;
       }
 
       if (value == NULL) {
