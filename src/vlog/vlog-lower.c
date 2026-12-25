@@ -1292,7 +1292,9 @@ static mir_value_t vlog_lower_binary(vlog_gen_t *g, vlog_node_t v,
    if (mir_is_null(var))
       loaded = result;
    else {
-      mir_build_store(g->mu, var, result);
+      // The result is a scalar if either operand is not a vector
+      mir_type_t t_logic = mir_vec4_type(g->mu, 1, false);
+      mir_build_store(g->mu, var, mir_build_cast(g->mu, t_logic, result));
       mir_build_jump(g->mu, skip_bb);
 
       mir_set_cursor(g->mu, skip_bb, MIR_APPEND);
