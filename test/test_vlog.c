@@ -2121,6 +2121,31 @@ START_TEST(test_prop1)
 }
 END_TEST
 
+START_TEST(test_always1)
+{
+   input_from_file(TESTDIR "/vlog/always1.sv");
+
+   const error_t expect[] = {
+      {  5, "always_comb and always_latch procedures cannot contain timing "
+         "controls" },
+      {  9, "always_comb and always_latch procedures cannot contain timing "
+         "controls" },
+      { 13, "always_comb and always_latch procedures cannot contain timing "
+         "controls" },
+      { 17, "always_comb and always_latch procedures cannot contain timing "
+         "controls" },
+      { -1, NULL }
+   };
+   expect_errors(expect);
+
+   do_parse_check(V_MODULE);
+
+   fail_unless(vlog_parse() == NULL);
+
+   check_expected_errors();
+}
+END_TEST
+
 START_TEST(test_pattern1)
 {
    input_from_file(TESTDIR "/vlog/pattern1.sv");
@@ -2350,6 +2375,7 @@ Suite *get_vlog_tests(void)
    tcase_add_test(tc, test_issue1678);
    tcase_add_test(tc, test_pp15);
    tcase_add_test(tc, test_prop1);
+   tcase_add_test(tc, test_always1);
    tcase_add_test(tc, test_pattern1);
    tcase_add_test(tc, test_pp16);
    tcase_add_test(tc, test_pp17);
