@@ -3304,6 +3304,7 @@ static void vlog_lower_sensitivity(vlog_gen_t *g, vlog_node_t v)
             break;
          case V_PARAM_DECL:
          case V_LOCALPARAM:
+         case V_ENUM_NAME:
             break;
          default:
             CANNOT_HANDLE(v);
