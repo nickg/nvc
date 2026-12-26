@@ -7244,6 +7244,7 @@ static void p_non_port_module_item(vlog_node_t mod)
    case tPARAMETER:
    case tEVENT:
    case tIF:
+   case tCASE:
    case tFOR:
    case tGENVAR:
    case tVAR:
@@ -7274,10 +7275,10 @@ static void p_non_port_module_item(vlog_node_t mod)
              tPULLDOWN, tPULLUP, tID, tATTRBEGIN, tAND, tNAND, tOR, tNOR, tXOR,
              tXNOR, tNOT, tBUF, tBUFIF0, tBUFIF1, tNOTIF0, tNOTIF1, tTYPEDEF,
              tENUM, tSVINT, tINTEGER, tSVREAL, tSHORTREAL, tREALTIME, tTIME,
-             tTASK, tFUNCTION, tLOCALPARAM, tPARAMETER, tEVENT, tIF, tFOR,
-             tGENVAR, tVAR, tLOGIC, tBIT, tSHORTINT, tLONGINT, tBYTE, tSTRINGK,
-             tIMPORT, tDEFPARAM, tFINAL, tASSERT, tASSUME, tCOVER, tSPECIFY,
-             tGENERATE);
+             tTASK, tFUNCTION, tLOCALPARAM, tPARAMETER, tEVENT, tIF, tCASE,
+             tFOR, tGENVAR, tVAR, tLOGIC, tBIT, tSHORTINT, tLONGINT, tBYTE,
+             tSTRINGK, tIMPORT, tDEFPARAM, tFINAL, tASSERT, tASSUME, tCOVER,
+             tSPECIFY, tGENERATE);
       drop_tokens_until(&state, tSEMI);
    }
 }

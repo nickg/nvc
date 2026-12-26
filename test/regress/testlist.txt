@@ -1527,3 +1527,4 @@ vital2          normal,2008,no-timing-checks
 issue1783       normal
 record40        normal,2008
 issue1792       normal,2008
+gencase1        verilog
