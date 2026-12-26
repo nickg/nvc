@@ -58,9 +58,11 @@ typedef struct _rt_trigger {
    jit_handle_t    handle;
    unsigned        nargs;
    uint64_t        epoch;
+   uint64_t        hash;
    void           *pending;
    rt_trigger_t   *chain;
    trigger_kind_t  kind;
+   bool            level_only;
    jit_scalar_t    result;
    jit_scalar_t    args[];
 } rt_trigger_t;

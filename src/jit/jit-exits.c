@@ -1638,6 +1638,68 @@ object_t *__nvc_get_object(const char *unit, ptrdiff_t offset)
    return object_from_locus(ident_new(unit), offset, lib_load_handler);
 }
 
+static inline void pack_logic(const uint8_t *src, size_t size,
+                              uint64_t *abits, uint64_t *bbits)
+{
+   // The last element is the least significant bit
+   size_t pos = 0;
+
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+   // Eight elements at a time: the multiplication moves the low bit of
+   // each byte into the top byte
+   const uint64_t low = UINT64_C(0x0101010101010101);
+   const uint64_t gather = UINT64_C(0x8040201008040201);
+
+   for (; pos + 8 <= size; pos += 8) {
+      uint64_t bytes;
+      memcpy(&bytes, src + size - pos - 8, 8);
+
+      const uint64_t a = ((bytes & low) * gather) >> 56;
+      const uint64_t b = (((bytes >> 1) & low) * gather) >> 56;
+
+      abits[pos / 64] |= a << (pos % 64);
+      bbits[pos / 64] |= b << (pos % 64);
+   }
+#endif
+
+   for (; pos < size; pos++) {
+      const uint8_t byte = src[size - pos - 1];
+      abits[pos / 64] |= (uint64_t)(byte & 1) << (pos % 64);
+      bbits[pos / 64] |= (uint64_t)((byte >> 1) & 1) << (pos % 64);
+   }
+}
+
+static inline void unpack_logic(uint8_t *dest, size_t size,
+                                const uint64_t *abits, const uint64_t *bbits,
+                                uint8_t strength)
+{
+   size_t pos = 0;
+
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+   const uint64_t low = UINT64_C(0x0101010101010101);
+   const uint64_t scatter = UINT64_C(0x0102040810204080);
+   const uint64_t carry = UINT64_C(0x7f7f7f7f7f7f7f7f);
+
+   for (; pos + 8 <= size; pos += 8) {
+      const uint64_t a = (abits[pos / 64] >> (pos % 64)) & 0xff;
+      const uint64_t b = (bbits[pos / 64] >> (pos % 64)) & 0xff;
+
+      // Select a different bit in each byte then make it the low bit
+      const uint64_t a8 = ((((a * low) & scatter) + carry) >> 7) & low;
+      const uint64_t b8 = ((((b * low) & scatter) + carry) >> 7) & low;
+
+      const uint64_t bytes = a8 | (b8 << 1) | (strength * low);
+      memcpy(dest + size - pos - 8, &bytes, 8);
+   }
+#endif
+
+   for (; pos < size; pos++) {
+      const uint64_t abit = (abits[pos / 64] >> (pos % 64)) & 1;
+      const uint64_t bbit = (bbits[pos / 64] >> (pos % 64)) & 1;
+      dest[size - pos - 1] = abit | (bbit << 1) | strength;
+   }
+}
+
 DLLEXPORT
 void __nvc_pack(const uint8_t *src, int32_t size, jit_scalar_t *args)
 {
@@ -1649,22 +1711,14 @@ void __nvc_pack(const uint8_t *src, int32_t size, jit_scalar_t *args)
       for (int i = 0; i < nwords * 2; i++)
          mem[i] = 0;
 
-      for (int i = 0; i < size; i++) {
-         const int pos = size - 1 - i;
-         abits[pos / 64] |= (uint64_t)(src[i] & 1) << (pos % 64);
-         bbits[pos / 64] |= (uint64_t)((src[i] >> 1) & 1) << (pos % 64);
-      }
+      pack_logic(src, size, abits, bbits);
 
       args[0].pointer = abits;
       args[1].pointer = bbits;
    }
    else {
       uint64_t abits = 0, bbits = 0;
-
-      for (int i = 0; i < size; i++) {
-         abits = (abits << 1) | (src[i] & 1);
-         bbits = (bbits << 1) | ((src[i] >> 1) & 1);
-      }
+      pack_logic(src, size, &abits, &bbits);
 
       args[0].integer = abits;
       args[1].integer = bbits;
@@ -1678,21 +1732,10 @@ void __nvc_unpack(jit_scalar_t aval, jit_scalar_t bval, jit_scalar_t *args)
    size_t size = args[1].integer;
    uint8_t strength = args[2].integer;
 
-   if (size > 64) {
-      const uint64_t *abits = aval.pointer;
-      const uint64_t *bbits = bval.pointer;
-
-      for (int i = 0; i < size; i++) {
-         const uint64_t abit = (abits[i / 64] >> (i % 64)) & 1;
-         const uint64_t bbit = (bbits[i / 64] >> (i % 64)) & 1;
-         dest[size - i - 1] = abit | (bbit << 1) | strength;
-      }
-   }
+   if (size > 64)
+      unpack_logic(dest, size, aval.pointer, bval.pointer, strength);
    else {
-      uint64_t abits = aval.integer;
-      uint64_t bbits = bval.integer;
-
-      for (int i = 0; i < size; i++, abits >>= 1, bbits >>= 1)
-         dest[size - i - 1] = (abits & 1) | ((bbits & 1) << 1) | strength;
+      const uint64_t abits = aval.integer, bbits = bval.integer;
+      unpack_logic(dest, size, &abits, &bbits, strength);
    }
 }
