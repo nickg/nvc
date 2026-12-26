@@ -3262,13 +3262,7 @@ static void vlog_lower_final(vlog_gen_t *g, vlog_node_t v)
 
    mir_set_cursor(g->mu, start_bb, MIR_APPEND);
 
-   mir_type_t t_time = mir_time_type(g->mu);
-   mir_build_sched_process(g->mu, mir_const(g->mu, t_time, TIME_HIGH));
-
-   mir_block_t final_bb = mir_add_block(g->mu);
-   mir_build_wait(g->mu, final_bb);
-
-   mir_set_cursor(g->mu, final_bb, MIR_APPEND);
+   // Called once by model_finish
 
    gen_stack_t gs = {};
 
