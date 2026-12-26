@@ -964,6 +964,70 @@ static PLI_INT32 clog2_tf(PLI_BYTE8 *userdata)
    return 0;
 }
 
+static PLI_INT32 countbits_tf(PLI_BYTE8 *userdata)
+{
+   // Number of bits of the first argument that have the value of one of the
+   // control bits, see 1800-2023 section 20.9.  The other functions have no
+   // control bits and count ones.
+
+   vpiHandle call = vpi_handle(vpiSysTfCall, NULL);
+   assert(call != NULL);
+
+   vpiHandle argv = vpi_iterate(vpiArgument, call);
+   vpiHandle arg = vpi_scan(argv);
+   assert(arg != NULL);
+
+   char match[5] = "1";
+   if (*userdata == 'n') {
+      vpiHandle control;
+      int nmatch = 0;
+      while ((control = vpi_scan(argv))) {
+         s_vpi_value value = { .format = vpiBinStrVal };
+         vpi_get_value(control, &value);
+
+         // Only the least significant bit is used
+         const size_t len = strlen(value.value.str);
+         const char bit = len > 0 ? value.value.str[len - 1] : '0';
+
+         match[nmatch] = '\0';
+         if (strchr(match, bit) == NULL)
+            match[nmatch++] = bit;
+
+         vpi_release_handle(control);
+      }
+
+      match[nmatch] = '\0';
+   }
+
+   s_vpi_value value = { .format = vpiBinStrVal };
+   vpi_get_value(arg, &value);
+
+   int total = 0;
+   for (const char *p = value.value.str; *p != '\0'; p++) {
+      if (strchr(match, *p) != NULL)
+         total++;
+   }
+
+   vpi_release_handle(arg);
+   if (*userdata != 'n')
+      vpi_release_handle(argv);
+
+   if (*userdata == 'h')
+      total = (total == 1);
+   else if (*userdata == '0')
+      total = (total <= 1);
+
+   s_vpi_value result = {
+      .format = vpiIntVal,
+      .value = { .integer = total },
+   };
+
+   vpi_put_value(call, &result, NULL, 0);
+
+   vpi_release_handle(call);
+   return 0;
+}
+
 static PLI_INT32 rtoi_tf(PLI_BYTE8 *userdata)
 {
    vpiHandle call = vpi_handle(vpiSysTfCall, NULL);
@@ -1334,6 +1398,34 @@ static s_vpi_systf_data builtins[] = {
       .tfname      = "$clog2",
       .sysfunctype = vpiIntFunc,
       .calltf      = clog2_tf
+   },
+   {
+      .type        = vpiSysFunc,
+      .tfname      = "$countones",
+      .sysfunctype = vpiIntFunc,
+      .calltf      = countbits_tf,
+      .user_data   = "1"
+   },
+   {
+      .type        = vpiSysFunc,
+      .tfname      = "$countbits",
+      .sysfunctype = vpiIntFunc,
+      .calltf      = countbits_tf,
+      .user_data   = "n"
+   },
+   {
+      .type        = vpiSysFunc,
+      .tfname      = "$onehot",
+      .sysfunctype = vpiIntFunc,
+      .calltf      = countbits_tf,
+      .user_data   = "h"
+   },
+   {
+      .type        = vpiSysFunc,
+      .tfname      = "$onehot0",
+      .sysfunctype = vpiIntFunc,
+      .calltf      = countbits_tf,
+      .user_data   = "0"
    },
    {
       .type        = vpiSysFunc,

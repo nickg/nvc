@@ -1091,6 +1091,22 @@ static type_mask_t vlog_check_sys_fcall(vlog_node_t v)
    case V_SYSTF_SQRT:
    case V_SYSTF_CEIL:
       return TM_REAL | (TM_CONST & mask);
+   case V_SYSTF_COUNTBITS:
+      if (vlog_params(v) < 2) {
+         error_at(vlog_loc(v), "system function %pQ takes at least two "
+                  "arguments", vlog_ident(v));
+         return TM_ERROR;
+      }
+      return TM_INTEGRAL | (TM_CONST & mask);
+   case V_SYSTF_COUNTONES:
+   case V_SYSTF_ONEHOT:
+   case V_SYSTF_ONEHOT0:
+      if (vlog_params(v) != 1) {
+         error_at(vlog_loc(v), "system function %pQ takes one argument",
+                  vlog_ident(v));
+         return TM_ERROR;
+      }
+      return TM_INTEGRAL | (TM_CONST & mask);
    default:
       return TM_INTEGRAL;
    }

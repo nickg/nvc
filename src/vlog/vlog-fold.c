@@ -136,6 +136,10 @@ static fold_state_t get_fold_state(vlog_node_t v, fold_ctx_t *ctx)
          case V_SYSTF_SQRT:
          case V_SYSTF_CEIL:
          case V_SYSTF_FLOOR:
+         case V_SYSTF_COUNTONES:
+         case V_SYSTF_COUNTBITS:
+         case V_SYSTF_ONEHOT:
+         case V_SYSTF_ONEHOT0:
             break;
          default:
             ctx->nonconst = v;
