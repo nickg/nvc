@@ -62,6 +62,7 @@ typedef struct _rt_trigger {
    void           *pending;
    rt_trigger_t   *chain;
    trigger_kind_t  kind;
+   bool            level_only;
    jit_scalar_t    result;
    jit_scalar_t    args[];
 } rt_trigger_t;
