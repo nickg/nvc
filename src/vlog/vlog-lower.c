@@ -3216,6 +3216,14 @@ static void vlog_lower_always(vlog_gen_t *g, vlog_node_t v)
    assert(start_bb.id == 1);
 
    vlog_node_t s0 = vlog_stmt(v, 0);
+
+   // The implicit event control of these is after the statement
+   const vlog_always_kind_t kind = vlog_subkind(v);
+   if (kind == V_ALWAYS_COMB || kind == V_ALWAYS_LATCH) {
+      if (vlog_kind(s0) == V_SEQ_BLOCK && vlog_stmts(s0) > 0)
+         s0 = vlog_stmt(s0, vlog_stmts(s0) - 1);
+   }
+
    if (vlog_kind(s0) == V_TIMING) {
       // Cache the event control trigger once on reset to avoid
       // regenerating it on each invocation
