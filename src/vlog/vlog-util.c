@@ -456,6 +456,66 @@ bool is_implicit_data_type(vlog_node_t v)
    return vlog_kind(v) == V_DATA_TYPE && vlog_subkind(v) == DT_IMPLICIT;
 }
 
+static bool is_static_index(vlog_node_t v)
+{
+   // An index with the same value for the whole simulation, such as an
+   // expression of parameters and genvars, see 1800-2023 section 11.5.3
+
+   switch (vlog_kind(v)) {
+   case V_REF:
+      if (!vlog_has_ref(v))
+         return false;
+      else if (vlog_kind(vlog_ref(v)) == V_ENUM_NAME)
+         return true;
+      else
+         return vlog_is_const(v);
+   case V_BINARY:
+      return is_static_index(vlog_left(v)) && is_static_index(vlog_right(v));
+   case V_UNARY:
+      return is_static_index(vlog_value(v));
+   case V_CAST:
+      return is_static_index(vlog_value(v));
+   case V_COND_EXPR:
+      return is_static_index(vlog_value(v))
+         && is_static_index(vlog_left(v))
+         && is_static_index(vlog_right(v));
+   case V_BIT_SELECT:
+      if (!is_static_index(vlog_value(v)))
+         return false;
+      break;
+   case V_PART_SELECT:
+      return is_static_index(vlog_value(v)) && is_static_index(vlog_left(v));
+   case V_CONCAT:
+      break;
+   case V_SYS_FCALL:
+      switch (vlog_subkind(v)) {
+      case V_SYSTF_BITS:
+         return true;    // Depends only on the type
+      case V_SYSTF_CLOG2:
+      case V_SYSTF_SIGNED:
+      case V_SYSTF_UNSIGNED:
+         break;
+      default:
+         return false;
+      }
+      break;
+   case V_USER_FCALL:
+      if (!vlog_has_ref(v) || !(vlog_flags(vlog_ref(v)) & VLOG_F_CONST))
+         return false;
+      break;
+   default:
+      return vlog_is_const(v);
+   }
+
+   const int nparams = vlog_params(v);
+   for (int i = 0; i < nparams; i++) {
+      if (!is_static_index(vlog_param(v, i)))
+         return false;
+   }
+
+   return true;
+}
+
 vlog_node_t vlog_longest_static_prefix(vlog_node_t v)
 {
    switch (vlog_kind(v)) {
@@ -482,7 +542,7 @@ vlog_node_t vlog_longest_static_prefix(vlog_node_t v)
 
          const int nparams = vlog_params(v);
          for (int i = 0; i < nparams; i++) {
-            if (!vlog_is_const(vlog_param(v, i)))
+            if (!is_static_index(vlog_param(v, i)))
                return prefix;
          }
 
@@ -496,7 +556,7 @@ vlog_node_t vlog_longest_static_prefix(vlog_node_t v)
          if (prefix != value)
             return prefix;
 
-         if (!vlog_is_const(vlog_left(v)))
+         if (!is_static_index(vlog_left(v)))
             return prefix;
 
          return v;
