@@ -64,7 +64,8 @@ extern loc_t yylloc;
 static vlog_node_t p_statement_or_null(void);
 static vlog_node_t p_expression(void);
 static vlog_node_t p_constant_expression(void);
-static vlog_node_t p_mintypmax_expression(void);
+static vlog_node_t p_mintypmax_expression(vlog_node_t dt);
+static vlog_node_t p_pattern_or_expression(vlog_node_t dt);
 static vlog_node_t p_primary(void);
 static vlog_node_t p_data_type(void);
 static void p_list_of_variable_decl_assignments(vlog_node_t parent,
@@ -606,7 +607,7 @@ static vlog_node_t p_constant_mintypmax_expression(void)
    //   | constant_expression : constant_expression : constant_expression
 
    // Checked for constant-ness later
-   return p_mintypmax_expression();
+   return p_mintypmax_expression(NULL);
 }
 
 static vlog_node_t p_packed_dimension(void)
@@ -1499,13 +1500,13 @@ static vlog_node_t p_subroutine_call(vlog_kind_t kind)
       return p_tf_call(kind);
 }
 
-static vlog_node_t p_mintypmax_expression(void)
+static vlog_node_t p_mintypmax_expression(vlog_node_t dt)
 {
    // expression | expression : expression : expression
 
    BEGIN("mintypmax expression");
 
-   vlog_node_t e = p_expression();
+   vlog_node_t e = p_pattern_or_expression(dt);
 
    if (optional(tCOLON)) {
       vlog_node_t mtm = vlog_new(V_MIN_TYP_MAX);
@@ -1744,6 +1745,22 @@ static vlog_node_t p_cast(vlog_node_t head)
    return v;
 }
 
+static vlog_node_t p_parenthesised_expression(vlog_node_t dt)
+{
+   // ( mintypmax_expression ) | ( mintypmax_expression ) ' ( expression )
+
+   consume(tLPAREN);
+
+   vlog_node_t v = p_mintypmax_expression(dt);
+
+   consume(tRPAREN);
+
+   if (peek() == tTICK && peek_nth(2) == tLPAREN)
+      return p_cast(v);
+   else
+      return v;
+}
+
 static vlog_node_t p_primary(void)
 {
    // primary_literal | empty_queue
@@ -1789,10 +1806,7 @@ static vlog_node_t p_primary(void)
       head = p_subroutine_call(V_SYS_FCALL);
       break;
    case tLPAREN:
-      consume(tLPAREN);
-      head = p_mintypmax_expression();
-      consume(tRPAREN);
-      break;
+      return p_parenthesised_expression(NULL);
    case tLBRACE:
       {
          consume(tLBRACE);
@@ -1967,7 +1981,7 @@ static vlog_node_t p_nonbinary_expression(void)
    }
 }
 
-static vlog_node_t p_conditional_expression(vlog_node_t head)
+static vlog_node_t p_conditional_expression(vlog_node_t head, vlog_node_t dt)
 {
    // cond_predicate ? { attribute_instance } expression : expression
 
@@ -1980,11 +1994,11 @@ static vlog_node_t p_conditional_expression(vlog_node_t head)
 
    optional_attributes();
 
-   vlog_set_left(v, p_expression());
+   vlog_set_left(v, p_pattern_or_expression(dt));
 
    consume(tCOLON);
 
-   vlog_set_right(v, p_expression());
+   vlog_set_right(v, p_pattern_or_expression(dt));
 
    vlog_set_loc(v, CURRENT_LOC);
    return v;
@@ -2027,7 +2041,8 @@ static bool peek_binary_operator(int *prec)
    }
 }
 
-static vlog_node_t p_binary_expression(vlog_node_t lhs, int min_prec)
+static vlog_node_t p_binary_expression(vlog_node_t lhs, int min_prec,
+                                       vlog_node_t dt)
 {
    // Precedence climbing method, see
    //    https://en.wikipedia.org/wiki/Operator-precedence_parser
@@ -2035,7 +2050,7 @@ static vlog_node_t p_binary_expression(vlog_node_t lhs, int min_prec)
    int prec1;
    while (peek_binary_operator(&prec1) && prec1 >= min_prec) {
       if (peek() == tQUESTION)
-         lhs = p_conditional_expression(lhs);
+         lhs = p_conditional_expression(lhs, dt);
       else {
          vlog_node_t v = vlog_new(V_BINARY);
          vlog_set_subkind(v, p_binary_operator());
@@ -2047,7 +2062,7 @@ static vlog_node_t p_binary_expression(vlog_node_t lhs, int min_prec)
 
          int prec2;
          while (peek_binary_operator(&prec2) && prec2 > prec1)
-            rhs = p_binary_expression(rhs, prec1 + (prec2 > prec1));
+            rhs = p_binary_expression(rhs, prec1 + (prec2 > prec1), NULL);
 
          vlog_set_right(v, rhs);
          vlog_set_loc(v, CURRENT_LOC);
@@ -2068,7 +2083,26 @@ static vlog_node_t p_expression(void)
    BEGIN("expression");
 
    vlog_node_t head = p_nonbinary_expression();
-   return p_binary_expression(head, 0);
+   return p_binary_expression(head, 0, NULL);
+}
+
+static vlog_node_t p_pattern_or_expression(vlog_node_t dt)
+{
+   // The type of an assignment pattern is given by its context which is
+   // the same for the operands of the conditional operator
+
+   if (peek() == tTICK)
+      return p_assignment_pattern_expression(dt ? vlog_get_type(dt) : NULL);
+
+   BEGIN("expression");
+
+   vlog_node_t head;
+   if (dt != NULL && peek() == tLPAREN)
+      head = p_parenthesised_expression(dt);
+   else
+      head = p_nonbinary_expression();
+
+   return p_binary_expression(head, 0, dt);
 }
 
 static void p_event_expression(vlog_node_t ctrl)
@@ -2426,7 +2460,7 @@ static vlog_node_t p_delay_control(void)
    if (peek() != tLPAREN)
       vlog_set_value(v, p_delay_value());
    else
-      vlog_set_value(v, p_mintypmax_expression());
+      vlog_set_value(v, p_mintypmax_expression(NULL));
 
    vlog_set_loc(v, CURRENT_LOC);
    return v;
@@ -2448,7 +2482,7 @@ static void p_delay3(void)
 
       int expr_cnt = 0;
       do {
-         (void)p_mintypmax_expression();
+         (void)p_mintypmax_expression(NULL);
          expr_cnt++;
       } while (optional(tCOMMA) && (expr_cnt < 3));
 
@@ -2469,10 +2503,10 @@ static void p_delay2(void)
    else {
       consume(tLPAREN);
 
-      (void)p_mintypmax_expression();
+      (void)p_mintypmax_expression(NULL);
 
       if (optional(tCOMMA))
-         (void)p_mintypmax_expression();
+         (void)p_mintypmax_expression(NULL);
 
       consume(tRPAREN);
    }
@@ -2684,7 +2718,7 @@ static vlog_node_t p_blocking_assignment(vlog_node_t lhs)
       vlog_set_delay(v, p_delay_or_event_control());
       // Fall-through
    default:
-      vlog_set_value(v, p_expression());
+      vlog_set_value(v, p_pattern_or_expression(lhs));
       break;
    }
 
@@ -2706,7 +2740,7 @@ static vlog_node_t p_nonblocking_assignment(vlog_node_t lhs)
    if (scan(tHASH, tAT))
       vlog_set_delay(v, p_delay_or_event_control());
 
-   vlog_set_value(v, p_expression());
+   vlog_set_value(v, p_pattern_or_expression(lhs));
 
    vlog_set_loc(v, CURRENT_LOC);
    return v;
@@ -4464,7 +4498,7 @@ static vlog_node_t p_constant_param_expression(void)
 
    BEGIN("constant parameter expression");
 
-   return p_mintypmax_expression();
+   return p_mintypmax_expression(NULL);
 }
 
 static vlog_node_t p_param_assignment(vlog_node_t datatype, vlog_kind_t kind)
@@ -6559,11 +6593,11 @@ static vlog_node_t p_setuphold_or_recrem_timing_check(void)
 
       if (optional(tCOMMA)) {
          if (not_at_token(tCOMMA, tRPAREN))
-            (void)p_mintypmax_expression();  // timestamp_condition
+            (void)p_mintypmax_expression(NULL);  // timestamp_condition
 
          if (optional(tCOMMA)) {
             if (not_at_token(tCOMMA, tRPAREN))
-               (void)p_mintypmax_expression();  // timecheck_condition
+               (void)p_mintypmax_expression(NULL);  // timecheck_condition
 
             if (optional(tCOMMA)) {
                if (not_at_token(tCOMMA, tRPAREN))

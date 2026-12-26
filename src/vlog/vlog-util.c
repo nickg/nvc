@@ -273,6 +273,8 @@ unsigned vlog_width(vlog_node_t v)
       }
    case V_COND_EXPR:
       return MAX(vlog_width(vlog_left(v)), vlog_width(vlog_right(v)));
+   case V_PATTERN_EXPR:
+      return vlog_size(vlog_type(v));
    case V_MIN_TYP_MAX:
       return vlog_width(vlog_value(v));
    case V_UNARY:
@@ -386,6 +388,8 @@ bool vlog_is_signed(vlog_node_t v)
       }
    case V_COND_EXPR:
       return vlog_is_signed(vlog_left(v)) && vlog_is_signed(vlog_right(v));
+   case V_PATTERN_EXPR:
+      return vlog_is_signed(vlog_type(v));
    case V_SYS_FCALL:
       switch (vlog_subkind(v)) {
       case V_SYSTF_SIGNED:   return true;
