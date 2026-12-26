@@ -330,6 +330,10 @@ typedef enum {
    V_SYSTF_RTOI,
    V_SYSTF_CEIL,
    V_SYSTF_FLOOR,
+   V_SYSTF_COUNTONES,
+   V_SYSTF_COUNTBITS,
+   V_SYSTF_ONEHOT,
+   V_SYSTF_ONEHOT0,
 } vlog_systf_t;
 
 typedef enum {

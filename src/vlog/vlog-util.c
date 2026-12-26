@@ -331,6 +331,9 @@ unsigned vlog_width(vlog_node_t v)
       case V_SYSTF_UNSIGNED:
       case V_SYSTF_SIGNED:
          return vlog_width(vlog_param(v, 0));
+      case V_SYSTF_ONEHOT:
+      case V_SYSTF_ONEHOT0:
+         return 1;
       default:
          return 32;  // TODO: call VPI
       }

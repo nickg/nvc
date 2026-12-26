@@ -1402,6 +1402,10 @@ static vlog_node_t p_system_tf_call(vlog_kind_t kind)
    case W_DLR_RTOI:     subk = V_SYSTF_RTOI; break;
    case W_DLR_CEIL:     subk = V_SYSTF_CEIL; break;
    case W_DLR_FLOOR:    subk = V_SYSTF_FLOOR; break;
+   case W_DLR_COUNTONES: subk = V_SYSTF_COUNTONES; break;
+   case W_DLR_COUNTBITS: subk = V_SYSTF_COUNTBITS; break;
+   case W_DLR_ONEHOT: subk = V_SYSTF_ONEHOT; break;
+   case W_DLR_ONEHOT0: subk = V_SYSTF_ONEHOT0; break;
    default:             subk = V_SYSTF_NONE; break;
    }
 

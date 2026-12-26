@@ -1507,6 +1507,13 @@ static mir_value_t vlog_lower_sys_fcall(vlog_gen_t *g, vlog_node_t v)
          else
             return mir_const_vec(g->mu, t_integer, ~0, ~0);
       }
+   case V_SYSTF_ONEHOT:
+   case V_SYSTF_ONEHOT0:
+      {
+         // The result is a single bit
+         mir_type_t t_logic = mir_vec4_type(g->mu, 1, false);
+         return mir_build_cast(g->mu, t_logic, vlog_lower_sys_tfcall(g, v));
+      }
    default:
       return vlog_lower_sys_tfcall(g, v);
    }
