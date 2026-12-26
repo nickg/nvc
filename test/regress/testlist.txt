@@ -1528,3 +1528,4 @@ issue1783       normal
 record40        normal,2008
 issue1792       normal,2008
 voutvar1        verilog
+vinport1        verilog

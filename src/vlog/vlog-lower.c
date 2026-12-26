@@ -4756,6 +4756,10 @@ void vlog_lower_block(mir_context_t *mc, ident_t parent, tree_t b)
       case V_BIT_SELECT:
       case V_PART_SELECT:
          {
+            if (vlog_subkind(port) == V_PORT_INPUT
+                && !vlog_is_net(value) && vlog_ranges(port) == 0)
+               break;    // Port has the settled value of the variable
+
             vlog_select_t lvalue = vlog_lower_select(&g, vlog_value(v));
             const type_info_t *ti = vlog_type_info(&g, vlog_type(port));
             if (!mir_is_signal(mu, lvalue.obj))
