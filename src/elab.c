@@ -1903,6 +1903,33 @@ static void elab_verilog_for_generate(vlog_node_t v, const elab_ctx_t *ctx)
    mir_unit_free(step);
 }
 
+static void elab_verilog_message(vlog_node_t v, const elab_ctx_t *ctx)
+{
+   // Elaboration system task, see 1800-2023 section 20.11
+
+   ident_t id = vlog_ident(v), scope = ident_from(ctx->dotted, '.');
+
+   LOCAL_TEXT_BUF tb = tb_new();
+   if (!vlog_fold_message(v, ctx->mir, ctx->jit, istr(scope), tb))
+      return;
+
+   diag_level_t level = DIAG_ERROR;
+   if (icmp(id, "$fatal"))
+      level = DIAG_FATAL;
+   else if (icmp(id, "$warning"))
+      level = DIAG_WARN;
+   else if (icmp(id, "$info"))
+      level = DIAG_NOTE;
+
+   diag_t *d = diag_new(level, vlog_loc(v));
+   if (tb_len(tb) > 0)
+      diag_write(d, tb_get(tb), tb_len(tb));
+   else
+      diag_printf(d, "%s in %s", istr(id), istr(scope));
+   diag_hint(d, vlog_loc(v), "while elaborating %s", istr(scope));
+   diag_emit(d);
+}
+
 static void elab_verilog_processes(vlog_node_t v, const elab_ctx_t *ctx)
 {
    const int nstmts = vlog_stmts(v);
@@ -1944,6 +1971,9 @@ static void elab_verilog_processes(vlog_node_t v, const elab_ctx_t *ctx)
       case V_GEN_BLOCK:
       case V_IF_GENERATE:
       case V_FOR_GENERATE:
+         break;
+      case V_SYS_TCALL:
+         elab_verilog_message(s, ctx);
          break;
       default:
          fatal_at(vlog_loc(s), "sorry, this Verilog statement is not "

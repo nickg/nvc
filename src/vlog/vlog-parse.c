@@ -5408,6 +5408,29 @@ static vlog_node_t p_assertion_item(void)
    return p_concurrent_assertion_item();
 }
 
+static vlog_node_t p_elaboration_system_task(void)
+{
+   // $fatal [ ( finish_number [ , list_of_arguments ] ) ] ;
+   //   | $error [ ( [ list_of_arguments ] ) ] ;
+   //   | $warning [ ( [ list_of_arguments ] ) ] ;
+   //   | $info [ ( [ list_of_arguments ] ) ] ;
+
+   BEGIN("elaboration system task");
+
+   vlog_node_t v = p_system_tf_call(V_SYS_TCALL);
+
+   ident_t id = vlog_ident(v);
+   if (!icmp(id, "$fatal") && !icmp(id, "$error") && !icmp(id, "$warning")
+       && !icmp(id, "$info"))
+      parse_error(vlog_loc(v), "system task %pQ cannot be called outside of a "
+                  "procedure", id);
+
+   consume(tSEMI);
+
+   vlog_set_loc(v, CURRENT_LOC);
+   return v;
+}
+
 static void p_module_common_item(vlog_node_t mod)
 {
    // module_or_generate_item_declaration
@@ -5487,6 +5510,9 @@ static void p_module_common_item(vlog_node_t mod)
    case tCOVER:
       vlog_add_stmt(mod, p_assertion_item());
       break;
+   case tSYSTASK:
+      vlog_add_stmt(mod, p_elaboration_system_task());
+      break;
    case tID:
       {
          bool is_assert = false;
@@ -5508,7 +5534,8 @@ static void p_module_common_item(vlog_node_t mod)
              tSVINT, tINTEGER, tSVREAL, tSHORTREAL, tREALTIME, tTIME, tTASK,
              tFUNCTION, tPARAMETER, tLOCALPARAM, tEVENT, tID, tGENVAR, tVAR,
              tLOGIC, tBIT, tSHORTINT, tLONGINT, tBYTE, tSTRINGK, tIMPORT,
-             tASSIGN, tFOR, tIF, tCASE, tFINAL, tASSERT, tASSUME, tCOVER);
+             tASSIGN, tFOR, tIF, tCASE, tFINAL, tASSERT, tASSUME, tCOVER,
+             tSYSTASK);
       drop_tokens_until(&state, tSEMI);
    }
 }
@@ -7073,6 +7100,7 @@ static void p_module_or_generate_item(vlog_node_t mod)
    case tASSERT:
    case tASSUME:
    case tCOVER:
+   case tSYSTASK:
       p_module_common_item(mod);
       break;
    case tPULLDOWN:
@@ -7125,8 +7153,9 @@ static void p_module_or_generate_item(vlog_node_t mod)
              tREALTIME, tTIME, tTASK, tFUNCTION, tLOCALPARAM, tPARAMETER, tIF,
              tFOR, tEVENT, tGENVAR, tVAR, tLOGIC, tBIT, tSHORTINT, tLONGINT,
              tBYTE, tSTRINGK, tIMPORT, tFINAL, tASSERT, tASSUME, tCOVER,
-             tPULLDOWN, tPULLUP, tID, tAND, tNAND, tOR, tNOR, tXOR, tXNOR,
-             tNOT, tBUF, tBUFIF0, tBUFIF1, tNOTIF0, tNOTIF1, tDEFPARAM, tID);
+             tSYSTASK, tPULLDOWN, tPULLUP, tID, tAND, tNAND, tOR, tNOR, tXOR,
+             tXNOR, tNOT, tBUF, tBUFIF0, tBUFIF1, tNOTIF0, tNOTIF1, tDEFPARAM,
+             tID);
       drop_tokens_until(&state, tSEMI);
    }
 }
@@ -7259,6 +7288,7 @@ static void p_non_port_module_item(vlog_node_t mod)
    case tASSERT:
    case tASSUME:
    case tCOVER:
+   case tSYSTASK:
       p_module_or_generate_item(mod);
       break;
    case tSPECIFY:
@@ -7276,8 +7306,8 @@ static void p_non_port_module_item(vlog_node_t mod)
              tENUM, tSVINT, tINTEGER, tSVREAL, tSHORTREAL, tREALTIME, tTIME,
              tTASK, tFUNCTION, tLOCALPARAM, tPARAMETER, tEVENT, tIF, tFOR,
              tGENVAR, tVAR, tLOGIC, tBIT, tSHORTINT, tLONGINT, tBYTE, tSTRINGK,
-             tIMPORT, tDEFPARAM, tFINAL, tASSERT, tASSUME, tCOVER, tSPECIFY,
-             tGENERATE);
+             tIMPORT, tDEFPARAM, tFINAL, tASSERT, tASSUME, tCOVER, tSYSTASK,
+             tSPECIFY, tGENERATE);
       drop_tokens_until(&state, tSEMI);
    }
 }

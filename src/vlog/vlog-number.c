@@ -575,7 +575,7 @@ number_t number_from_jit(int width, bool issigned, jit_scalar_t abits,
       const uint64_t *aptr = abits.pointer, *bptr = bbits.pointer;
       for (size_t i = 0; i < BIGNUM_WORDS(width); i++) {
          bignum_abits(result)[i] = aptr[i];
-         bignum_bbits(result)[i] = bptr[i];
+         bignum_bbits(result)[i] = bptr == NULL ? 0 : bptr[i];
       }
    }
 

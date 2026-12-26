@@ -31,6 +31,7 @@
 #include <assert.h>
 #include <inttypes.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct {
    mir_context_t *mir;
@@ -39,6 +40,7 @@ typedef struct {
    vlog_node_t    nonconst;
    hset_t        *funcdeps;
    unsigned       later;
+   const char    *scope;
    bool           retry;
 } fold_ctx_t;
 
@@ -48,6 +50,9 @@ typedef enum {
    FOLD_LATER,
    FOLD_NON_CONST,
 } fold_state_t;
+
+static bool format_message(text_buf_t *tb, vlog_node_t call, int first,
+                           fold_ctx_t *ctx);
 
 static fold_state_t get_fold_state(vlog_node_t v, fold_ctx_t *ctx)
 {
@@ -183,13 +188,16 @@ static void *fold_make_node_cb(jit_scalar_t *result, void *arg)
 
    switch (mir_get_class(mu, type)) {
    case MIR_TYPE_VEC2:
-      return NULL;   // TODO
    case MIR_TYPE_VEC4:
       {
          const int size = mir_get_size(mu, type);
          const bool issigned = mir_get_signed(mu, type);
 
-         number_t n = number_from_jit(size, issigned, result[0], result[1]);
+         const jit_scalar_t zero = { .integer = 0 };
+         const bool is_vec2 = mir_get_class(mu, type) == MIR_TYPE_VEC2;
+
+         number_t n = number_from_jit(size, issigned, result[0],
+                                      is_vec2 ? zero : result[1]);
 
          vlog_node_t v = vlog_new(V_NUMBER);
          vlog_set_number(v, n);
@@ -535,4 +543,347 @@ void vlog_fold(vlog_node_t mod, mir_context_t *mc, jit_t *j)
       vlog_rewrite(mod, vlog_fold_pre_cb, vlog_fold_post_cb, &ctx);
       hset_free(ctx.funcdeps);
    } while (ctx.retry && error_count() == base_errors);
+}
+
+static vlog_node_t fold_message_arg(vlog_node_t v, fold_ctx_t *ctx)
+{
+   if (vlog_kind(v) == V_REF && vlog_kind(vlog_ref(v)) == V_LOCALPARAM) {
+      vlog_node_t value = vlog_value(vlog_ref(v));
+      if (vlog_kind(value) == V_STRING)
+         return value;
+   }
+
+   switch (vlog_kind(v)) {
+   case V_STRING:
+   case V_REAL:
+      return v;
+   default:
+      break;
+   }
+
+   ctx->nonconst = NULL;
+
+   switch (get_fold_state(v, ctx)) {
+   case FOLD_CONST:
+   case FOLD_POSSIBLE:
+      {
+         const int base_errors = error_count();
+         vlog_node_t value = fold_call_thunk(v, ctx);
+         if (value == NULL && error_count() == base_errors)
+            error_at(vlog_loc(v), "sorry, a value of this type is not "
+                     "supported here");
+         return value;
+      }
+   default:
+      fold_report_non_const(v, ctx);
+      return NULL;
+   }
+}
+
+static void format_padded(text_buf_t *tb, const char *str, int len,
+                          int width, bool left, char pad)
+{
+   if (!left && len < width)
+      tb_repeat(tb, pad, width - len);
+
+   tb_catn(tb, str, len);
+
+   if (left && len < width)
+      tb_repeat(tb, ' ', width - len);
+}
+
+static void format_chars(text_buf_t *tb, number_t n)
+{
+   if (!number_is_defined(n))
+      return;
+
+   for (int i = number_width(n) / 8 - 1; i >= 0; i--) {
+      const char ch = number_byte(n, i);
+      if (ch != '\0')
+         tb_append(tb, ch);
+   }
+}
+
+static void format_radix(text_buf_t *tb, number_t n, int shift)
+{
+   const int width = number_width(n), ndigits = (width + shift - 1) / shift;
+   for (int i = ndigits - 1; i >= 0; i--) {
+      int digit = 0, nx = 0, nz = 0, nbits = 0;
+      for (int j = 0; j < shift && i * shift + j < width; j++, nbits++) {
+         switch (number_bit(n, i * shift + j)) {
+         case LOGIC_1: digit |= 1 << j; break;
+         case LOGIC_X: nx++; break;
+         case LOGIC_Z: nz++; break;
+         default: break;
+         }
+      }
+
+      if (nx == 0 && nz == 0)
+         tb_append(tb, "0123456789abcdef"[digit]);
+      else if (nx == nbits)
+         tb_append(tb, 'x');
+      else if (nz == nbits)
+         tb_append(tb, 'z');
+      else
+         tb_append(tb, nx > 0 ? 'X' : 'Z');
+   }
+}
+
+static void format_decimal(text_buf_t *tb, number_t n)
+{
+   const int width = number_width(n);
+
+   if (!number_is_defined(n)) {
+      int nx = 0, nz = 0;
+      for (int i = 0; i < width; i++) {
+         const vlog_logic_t bit = number_bit(n, i);
+         nx += bit == LOGIC_X;
+         nz += bit == LOGIC_Z;
+      }
+
+      if (nx > 0)
+         tb_append(tb, nx == width ? 'x' : 'X');
+      else
+         tb_append(tb, nz == width ? 'z' : 'Z');
+      return;
+   }
+
+   const bool negative =
+      number_signed(n) && number_bit(n, width - 1) == LOGIC_1;
+
+   // Accumulate decimal digits, least significant first
+   const int max = width / 3 + 2;
+   uint8_t *digits LOCAL = xcalloc(max);
+   int ndigits = 1;
+
+   for (int i = width - 1; i >= 0; i--) {
+      int carry = (number_bit(n, i) == LOGIC_1) ^ negative;
+      for (int j = 0; j < ndigits; j++) {
+         const int d = digits[j] * 2 + carry;
+         digits[j] = d % 10;
+         carry = d / 10;
+      }
+
+      if (carry > 0)
+         digits[ndigits++] = carry;
+   }
+
+   if (negative) {
+      // The magnitude is one more than the inverse
+      int pos = 0;
+      while (pos < ndigits && digits[pos] == 9)
+         digits[pos++] = 0;
+
+      digits[pos]++;
+      ndigits = MAX(ndigits, pos + 1);
+
+      tb_append(tb, '-');
+   }
+
+   while (ndigits > 0)
+      tb_append(tb, '0' + digits[--ndigits]);
+}
+
+static bool format_arg(text_buf_t *out, vlog_node_t v, char conv, int width,
+                       int precision, bool left, char pad, fold_ctx_t *ctx)
+{
+   LOCAL_TEXT_BUF tb = tb_new();
+
+   if (vlog_kind(v) == V_SYS_FCALL && icmp(vlog_ident(v), "$sformatf")) {
+      if (!format_message(tb, v, 0, ctx))
+         return false;
+
+      format_padded(out, tb_get(tb), tb_len(tb), width, left, pad);
+      return true;
+   }
+
+   vlog_node_t value = fold_message_arg(v, ctx);
+   if (value == NULL)
+      return false;
+
+   if (vlog_kind(value) == V_REAL) {
+      const char fmt = conv == 'e' || conv == 'f' ? conv : 'g';
+      const char spec[] = { '%', '.', '*', fmt, '\0' };
+      char *str LOCAL =
+         xasprintf(spec, precision < 0 ? 6 : precision, vlog_dval(value));
+      format_padded(out, str, strlen(str), width, left, pad);
+      return true;
+   }
+
+   number_t n = vlog_number(value);
+   const int nbits = number_width(n);
+
+   switch (conv) {
+   case 's':
+      format_chars(tb, n);
+      if (width < 0 && vlog_kind(value) != V_STRING)
+         width = nbits / 8;
+      break;
+   case 'c':
+      if (number_is_defined(n))
+         tb_append(tb, number_byte(n, 0));
+      break;
+   case 'h':
+   case 'x':
+   case 'o':
+   case 'b':
+      {
+         format_radix(tb, n, conv == 'b' ? 1 : (conv == 'o' ? 3 : 4));
+
+         const char *str = tb_get(tb);
+         if (width >= 0) {
+            while (str[0] == '0' && str[1] != '\0')
+               str++;
+         }
+
+         format_padded(out, str, strlen(str), width, left, '0');
+      }
+      return true;
+   case 'e':
+   case 'f':
+   case 'g':
+      if (number_is_defined(n)) {
+         const char spec[] = { '%', '.', '*', conv, '\0' };
+         char *str LOCAL = xasprintf(spec, precision < 0 ? 6 : precision,
+                                     (double)number_integer(n));
+         tb_cat(tb, str);
+         break;
+      }
+      // Fall-through
+   default:
+      format_decimal(tb, n);
+      if (width < 0) {
+         // Enough for the largest value of this size
+         const bool issigned = number_signed(n);
+         width = ((nbits - issigned) * 146L + 484) / 485 + issigned;
+      }
+      break;
+   }
+
+   format_padded(out, tb_get(tb), tb_len(tb), width, left, pad);
+   return true;
+}
+
+static bool format_message(text_buf_t *tb, vlog_node_t call, int first,
+                           fold_ctx_t *ctx)
+{
+   // Format the arguments in the same way as $display
+
+   const int nparams = vlog_params(call);
+   for (int i = first; i < nparams; i++) {
+      vlog_node_t p = vlog_param(call, i);
+
+      if (vlog_kind(p) == V_EMPTY) {
+         tb_append(tb, ' ');
+         continue;
+      }
+      else if (vlog_kind(p) == V_SYS_FCALL) {
+         if (!format_arg(tb, p, 'd', -1, -1, false, ' ', ctx))
+            return false;
+
+         continue;
+      }
+
+      vlog_node_t value = fold_message_arg(p, ctx);
+      if (value == NULL)
+         return false;
+      else if (vlog_kind(value) != V_STRING) {
+         if (!format_arg(tb, value, 'd', -1, -1, false, ' ', ctx))
+            return false;
+
+         continue;
+      }
+
+      LOCAL_TEXT_BUF text = tb_new();
+      format_chars(text, vlog_number(value));
+
+      for (const char *s = tb_get(text); *s; s++) {
+         if (*s != '%') {
+            tb_append(tb, *s);
+            continue;
+         }
+
+         const char *start = s++;
+
+         bool left = false;
+         if (*s == '-') {
+            left = true;
+            s++;
+         }
+
+         char pad = ' ';
+         if (*s == '0' && isdigit_iso88591(s[1]))
+            pad = *s++;
+
+         int width = -1, precision = -1;
+         if (isdigit_iso88591(*s))
+            width = strtol(s, (char **)&s, 10);
+
+         if (*s == '.')
+            precision = strtol(s + 1, (char **)&s, 10);
+
+         const char conv = tolower_iso88591(*s);
+         switch (conv) {
+         case '%':
+            tb_append(tb, '%');
+            break;
+         case 'm':
+            format_padded(tb, ctx->scope, strlen(ctx->scope), width, left, pad);
+            break;
+         case 'd':
+         case 'h':
+         case 'x':
+         case 'o':
+         case 'b':
+         case 's':
+         case 'c':
+         case 'e':
+         case 'f':
+         case 'g':
+         case 't':
+         case 'p':
+            if (++i < nparams) {
+               if (conv == 'p' && width < 0)
+                  width = 0;
+
+               if (!format_arg(tb, vlog_param(call, i), conv, width, precision,
+                               left, pad, ctx))
+                  return false;
+            }
+            break;
+         default:
+            warn_at(vlog_loc(p), "unknown format specifier '%.*s'",
+                    (int)(s - start) + (*s != '\0'), start);
+            break;
+         }
+
+         if (*s == '\0')
+            break;
+      }
+   }
+
+   return true;
+}
+
+bool vlog_fold_message(vlog_node_t call, mir_context_t *mc, jit_t *j,
+                       const char *scope, text_buf_t *tb)
+{
+   // Format the message of an elaboration system task
+
+   fold_ctx_t ctx = {
+      .mir = mc,
+      .jit = j,
+      .funcdeps = hset_new(4),
+      .scope = scope,
+   };
+
+   int first = 0;
+   if (icmp(vlog_ident(call), "$fatal") && vlog_params(call) > 0
+       && vlog_kind(vlog_param(call, 0)) != V_STRING)
+      first = 1;   // Skip the finish number
+
+   const bool ok = format_message(tb, call, first, &ctx);
+
+   hset_free(ctx.funcdeps);
+   return ok;
 }

@@ -1,0 +1,4 @@
+Note: (init): 1237940039285380274899124225 0040000000000000000000001
+Note: (init):  1.50|ab|cd|A|xy    |0000ab|  -3
+Warning: (init): unknown format specifier '%z'
+PASSED
