@@ -63,7 +63,7 @@ typedef enum {
 
 #define MEMBLOCK_ALIGN   64
 #define MEMBLOCK_PAGE_SZ 0x800000
-#define TRIGGER_TAB_SIZE 64
+#define TRIGGER_TAB_MIN  64
 
 #if ASAN_ENABLED
 #define MEMBLOCK_REDZONE 16
@@ -141,7 +141,9 @@ typedef struct _rt_model {
    signal_list_t      eventsigs;
    bool               shuffle;
    bool               liveness;
-   rt_trigger_t      *triggertab[TRIGGER_TAB_SIZE];
+   rt_trigger_t     **triggertab;
+   unsigned           triggertabsz;
+   unsigned           ntriggers;
 } rt_model_t;
 
 #define FMT_VALUES_SZ   128
@@ -661,6 +663,7 @@ void model_free(rt_model_t *m)
    hash_free(m->scopes);
    ihash_free(m->res_memo);
    ACLEAR(m->eventsigs);
+   free(m->triggertab);
    free(m);
 }
 
@@ -3937,14 +3940,38 @@ static void arm_trigger(rt_model_t *m, rt_trigger_t *t, rt_wakeable_t *obj)
    }
 }
 
+static void grow_trigger_table(rt_model_t *m)
+{
+   const unsigned newsz = MAX(m->triggertabsz * 2, TRIGGER_TAB_MIN);
+   rt_trigger_t **newtab = xcalloc_array(newsz, sizeof(rt_trigger_t *));
+
+   for (int i = 0; i < m->triggertabsz; i++) {
+      for (rt_trigger_t *t = m->triggertab[i], *next; t; t = next) {
+         next = t->chain;
+
+         rt_trigger_t **bucket = &(newtab[t->hash % newsz]);
+         t->chain = *bucket;
+         *bucket = t;
+      }
+   }
+
+   free(m->triggertab);
+   m->triggertab = newtab;
+   m->triggertabsz = newsz;
+}
+
 static rt_trigger_t *new_trigger(rt_model_t *m, trigger_kind_t kind,
                                  uint64_t hash, jit_handle_t handle,
                                  unsigned nargs, const jit_scalar_t *args)
 {
-   rt_trigger_t **bucket = &(m->triggertab[hash % TRIGGER_TAB_SIZE]);
+   if (m->ntriggers >= m->triggertabsz)
+      grow_trigger_table(m);
+
+   rt_trigger_t **bucket = &(m->triggertab[hash % m->triggertabsz]);
 
    for (rt_trigger_t *exist = *bucket; exist; exist = exist->chain) {
-      bool hit = exist->handle == handle
+      bool hit = exist->hash == hash
+         && exist->handle == handle
          && exist->nargs == nargs
          && exist->kind == kind;
 
@@ -3963,12 +3990,14 @@ static rt_trigger_t *new_trigger(rt_model_t *m, trigger_kind_t kind,
    t->handle = handle;
    t->nargs  = nargs;
    t->epoch  = UINT64_MAX;
+   t->hash   = hash;
    t->kind   = kind;
    t->chain  = *bucket;
    memcpy(t->args, args, argsz);
 
    arm_trigger(m, t, &(t->wakeable));
 
+   m->ntriggers++;
    return (*bucket = t);
 }
 
