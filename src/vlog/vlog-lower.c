@@ -4762,6 +4762,10 @@ void vlog_lower_block(mir_context_t *mc, ident_t parent, tree_t b)
                break;    // Port tied to constant
             else if (lvalue.size != ti->size)
                break;
+            else if (vlog_subkind(port) == V_PORT_OUTPUT
+                     && vlog_is_net(value) && !vlog_is_net(port)
+                     && vlog_ranges(port) == 0)
+               break;    // Net has a driver with the value of the variable
 
             // Cannot collapse port if select not in range
             int64_t count_const;
