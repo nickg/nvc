@@ -367,7 +367,8 @@ static void vlog_check_consistent(vlog_node_t a, vlog_node_t b)
 
 static void vlog_check_port_decl(vlog_node_t v)
 {
-   if (vlog_has_ref(v)) {
+   // The net of a port declared with a net type has the same location
+   if (vlog_has_ref(v) && !loc_eq(vlog_loc(vlog_ref(v)), vlog_loc(v))) {
       vlog_node_t ref = vlog_ref(v);
       vlog_node_t type = vlog_type(v);
 
