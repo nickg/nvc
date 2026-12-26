@@ -1,0 +1,9 @@
+Note: (init): neg=-128,-128, -127,-128 | big=1237940039285380274899124224 unk=1x0z,X,X 100%
+Note: (init): two strings <7>
+Note: (init): $info in elabmsg1
+Note: (init): W=4 mask=00c bin=1100 name=abc scale=1.00 in elabmsg1.u0.g_ok
+while elaborating elabmsg1.u0.g_ok
+Warning: (init): W=12 is large
+Note: (init): index 0 of elabmsg1.g[0]
+Note: (init): index 1 of elabmsg1.g[1]
+PASSED
