@@ -115,6 +115,7 @@ typedef struct _rt_model {
    bool               can_create_delta;
    bool               next_is_delta;
    bool               force_stop;
+   bool               finished;
    bool               blocking_update;
    unsigned           n_signals;
    heap_t            *eventq_heap;
@@ -898,6 +899,12 @@ static void deltaq_insert_pseudo_source(rt_model_t *m, uint64_t delta,
    }
 }
 
+static bool is_final_proc(rt_proc_t *proc)
+{
+   return tree_kind(proc->where) == T_VERILOG
+      && vlog_kind(tree_vlog(proc->where)) == V_FINAL;
+}
+
 static void reset_process(rt_model_t *m, rt_proc_t *proc)
 {
    TRACE("reset process %s", istr(proc->name));
@@ -923,6 +930,9 @@ static void reset_process(rt_model_t *m, rt_proc_t *proc)
 
    thread->active_obj = NULL;
    thread->active_scope = NULL;
+
+   if (is_final_proc(proc))
+      return;   // Run by model_finish
 
    // Schedule the process to run immediately
    deferq_t *dq = proc->wakeable.reschedule ? &m->reschedq : &m->procq;
@@ -3411,6 +3421,32 @@ static void check_liveness_properties(rt_model_t *m, rt_scope_t *s)
       check_liveness_properties(m, s->children.items[i]);
 }
 
+static void run_final_procs(rt_model_t *m, rt_scope_t *s)
+{
+   for (int i = 0; i < s->procs.count; i++) {
+      rt_proc_t *p = s->procs.items[i];
+      if (is_final_proc(p))
+         run_process(m, p);
+   }
+
+   for (int i = 0; i < s->children.count; i++)
+      run_final_procs(m, s->children.items[i]);
+}
+
+void model_finish(rt_model_t *m)
+{
+   // Run the final procedures once at the end of the simulation, see
+   // 1800-2023 section 9.2.3
+
+   if (m->finished || m->root == NULL || model_thread(m)->tlab == NULL)
+      return;   // Was not initialised
+
+   MODEL_ENTRY(m);
+
+   m->finished = true;
+   run_final_procs(m, m->root);
+}
+
 void model_run(rt_model_t *m, uint64_t stop_time)
 {
    MODEL_ENTRY(m);
@@ -3422,6 +3458,9 @@ void model_run(rt_model_t *m, uint64_t stop_time)
 
    while (!should_stop_now(m, stop_time))
       model_cycle(m);
+
+   if (m->force_stop)
+      model_finish(m);   // Called $finish
 
    run_callbacks(m, END_OF_SIMULATION);
 
@@ -3809,6 +3848,7 @@ static void handle_interrupt_cb(jit_t *j, void *ctx)
 
 void model_interrupt(rt_model_t *m)
 {
+   relaxed_store(&m->finished, true);   // Skip the final procedures
    model_stop(m);
    jit_interrupt(m->jit, handle_interrupt_cb, m);
 }
