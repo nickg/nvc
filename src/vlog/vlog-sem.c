@@ -460,7 +460,8 @@ static void vlog_pattern_keys_cb(vlog_node_t v, void *context)
 {
    const_func_t *ctx = context;
 
-   if (vlog_kind(vlog_left(v)) == V_REF) {
+   // The default item does not have a key
+   if (vlog_has_left(v) && vlog_kind(vlog_left(v)) == V_REF) {
       if (ctx->keys == NULL)
          ctx->keys = hset_new(16);
 
