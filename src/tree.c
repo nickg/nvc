@@ -57,7 +57,7 @@ static const imask_t has_map[T_LAST_TREE_KIND] = {
    (I_IDENT | I_VALUE | I_DELAY | I_TRIGGERS | I_FLAGS),
 
    // T_TYPE_DECL
-   (I_IDENT | I_TYPE),
+   (I_IDENT | I_TYPE | I_FLAGS),
 
    // T_VAR_ASSIGN
    (I_IDENT | I_VALUE | I_TARGET),

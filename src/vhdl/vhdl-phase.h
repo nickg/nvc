@@ -35,4 +35,7 @@ void vhdl_instance_fixup(tree_t inst, hash_t *map);
 void vhdl_cover_block(tree_t block, cover_data_t *db, cover_obj_t cs);
 ident_t vhdl_scope_name(tree_t t, int nth);
 
+void vital_check(tree_t unit);
+tree_t vital_override_generic(tree_t t);
+
 #endif  // _VHDL_PHASE_H

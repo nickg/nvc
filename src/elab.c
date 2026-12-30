@@ -740,15 +740,19 @@ static tree_t elab_default_binding(tree_t inst, const elab_ctx_t *ctx)
    const int c_ngenerics = tree_generics(comp);
    const int e_ngenerics = tree_generics(entity);
 
+   const int ngenmaps = tree_genmaps(inst);
+
    LOCAL_BIT_MASK ghave;
    mask_init(&ghave, c_ngenerics);
    mask_setall(&ghave);
 
    for (int i = 0; i < e_ngenerics; i++) {
       tree_t eg = tree_generic(entity, i);
+      tree_flags_t flags = tree_flags(eg);
 
       tree_t match = NULL;
-      for (int j = 0; j < c_ngenerics; j++) {
+      int j = 0;
+      for (; j < c_ngenerics; j++) {
          tree_t cg = tree_generic(comp, j);
          if (ident_casecmp(tree_ident(eg), tree_ident(cg))) {
             match = cg;
@@ -757,7 +761,7 @@ static tree_t elab_default_binding(tree_t inst, const elab_ctx_t *ctx)
          }
       }
 
-      tree_t value;
+      tree_t value = NULL;
       if (match != NULL) {
          const class_t class = tree_class(eg);
 
@@ -797,7 +801,26 @@ static tree_t elab_default_binding(tree_t inst, const elab_ctx_t *ctx)
                return NULL;
             }
 
-            value = make_ref(match);
+            if (j < ngenmaps) {
+               tree_t map = tree_genmap(inst, j);
+               assert(tree_subkind(map) == P_POS);
+               assert(tree_pos(map) == j);
+
+               tree_t expr = tree_value(map);
+               if (tree_kind(expr) == T_OPEN) {
+                  if (flags & TREE_F_VITAL)
+                     value = vital_override_generic(eg);
+
+                  if (value == NULL && tree_has_value(match)) {
+                     expr = tree_value(match);
+                     if (is_literal(expr))
+                        value = expr;
+                  }
+               }
+            }
+
+            if (value == NULL)
+               value = make_ref(match);
          }
       }
       else if (tree_has_value(eg)) {
@@ -1266,25 +1289,35 @@ static void elab_generics(tree_t entity, tree_t bind, elab_ctx_t *ctx)
       tree_t g = tree_generic(entity, i);
       tree_add_generic(ctx->out, g);
 
-      tree_t map = NULL;
       if (i < ngenmaps) {
-         map = tree_genmap(bind, i);
+         tree_t map = tree_genmap(bind, i);
          assert(tree_subkind(map) == P_POS);
          assert(tree_pos(map) == i);
-      }
-      else if (tree_has_value(g)) {
-         map = tree_new(T_PARAM);
-         tree_set_loc(map, tree_loc(g));
-         tree_set_subkind(map, P_POS);
-         tree_set_pos(map, i);
-         tree_set_value(map, tree_value(g));
+
+         if (tree_kind(tree_value(map)) != T_OPEN) {
+            tree_add_genmap(ctx->out, map);
+            continue;
+         }
       }
 
-      if (map == NULL) {
+      tree_t value = NULL;
+      if (tree_flags(g) & TREE_F_VITAL)
+         value = vital_override_generic(g);
+
+      if (value == NULL && tree_has_value(g))
+         value = tree_value(g);
+
+      if (value == NULL) {
          error_at(tree_loc(bind), "missing value for generic %pI with no "
                   "default", tree_ident(g));
          continue;
       }
+
+      tree_t map = tree_new(T_PARAM);
+      tree_set_loc(map, tree_loc(g));
+      tree_set_subkind(map, P_POS);
+      tree_set_pos(map, i);
+      tree_set_value(map, value);
 
       tree_add_genmap(ctx->out, map);
    }
@@ -2739,8 +2772,9 @@ static tree_t elab_top_level_binding(tree_t arch, const elab_ctx_t *ctx)
    for (int i = 0; i < ngenerics; i++) {
       tree_t g = tree_generic(entity, i);
       ident_t name = tree_ident(g);
+      tree_flags_t flags = tree_flags(g);
 
-      if (tree_flags(g) & TREE_F_PREDEFINED)
+      if (flags & TREE_F_PREDEFINED)
          continue;    // Predefined generic subprograms
       else if (tree_class(g) != C_CONSTANT) {
          error_at(tree_loc(g), "only constant top-level generics are "
@@ -2749,9 +2783,14 @@ static tree_t elab_top_level_binding(tree_t arch, const elab_ctx_t *ctx)
       }
 
       tree_t value = elab_find_generic_override(g, ctx);
+
+      if (value == NULL && (flags & TREE_F_VITAL))
+         value = vital_override_generic(g);
+
       if (value == NULL && tree_has_value(g))
          value = tree_value(g);
-      else if (value == NULL) {
+
+      if (value == NULL) {
          error_at(tree_loc(g), "generic %pI of top-level entity must have "
                   "default value or be specified using -gNAME=VALUE", name);
          continue;

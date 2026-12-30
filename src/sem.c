@@ -27,6 +27,7 @@
 #include "printf.h"
 #include "psl/psl-phase.h"
 #include "type.h"
+#include "vhdl/vhdl-phase.h"
 #include "vhdl/vhdl-util.h"
 
 #include <assert.h>
@@ -2268,6 +2269,7 @@ static bool sem_check_entity(tree_t t, nametab_t *tab)
       tree_visit_only(s, sem_passive_cb, s, T_SIGNAL_ASSIGN);
    }
 
+   vital_check(t);
    return true;
 }
 
@@ -2279,6 +2281,7 @@ static bool sem_check_arch(tree_t t, nametab_t *tab)
    if (!sem_check_context_clause(t, tab))
       return false;
 
+   vital_check(t);
    return true;
 }
 
