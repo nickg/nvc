@@ -7107,7 +7107,11 @@ static void p_module_or_generate_item(vlog_node_t mod)
       }
       else {
          vlog_node_t ref = peek_reference();
-         if (ref == NULL) {
+         if (ref == NULL || peek_nth(2) == tLPAREN
+             || (peek_nth(2) == tID && peek_nth(3) == tLPAREN)
+             || (peek_nth(2) == tHASH
+                 && (!is_data_type(ref)
+                     || vlog_kind(vlog_get_type(ref)) != V_CLASS_DECL))) {
             p_module_or_udp_instantiation(mod);
             break;
          }
